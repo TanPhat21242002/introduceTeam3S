@@ -1,6 +1,5 @@
 import { T, floorPoint, makeTower, makeOffice } from './model.js';
 import { team } from './team.js';
-import { makeDungeon } from './dungeon.js';
 
 const $ = (selector) => document.querySelector(selector);
 const icons = {
@@ -12,6 +11,8 @@ const icons = {
   mouse: 'M7 3h10a3 3 0 0 1 3 3v10a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5V6a3 3 0 0 1 3-3Zm5 1v5',
   plan: 'M3 3h18v18H3V3Zm8 0v7H3m13 11v-6h5',
   back: 'm11 5-7 7 7 7M4 12h16',
+  flag: 'M5 21V3m0 1c5-4 9 4 15 0v10c-6 4-10-4-15 0',
+  flame: 'M12 22a7 7 0 0 1-7-7c0-4 3-6 5-10 0 3 2 4 3 5 2-3 3-5 2-8 5 4 6 8 6 12a8 8 0 0 1-9 8Zm0 0c-3-1-4-3-3-5 .4-1 1-2 2-3 0 2 3 2 3 5 0 1-.5 2-2 3Z',
 };
 function icon(name) {
   const svg = document.createElementNS('http://www.w3.org/2000/svg','svg');
@@ -30,6 +31,9 @@ const fallbackMarkers = $('#fallback-markers');
 const profile = $('#profile');
 const character = $('#character');
 const characterLook = $('#character-look');
+const unity = $('#unity');
+const encountered = new Set();
+const torchGoal = 3;
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const floorButtons = [...document.querySelectorAll('[data-view]')];
 const mapUrl = 'https://cyberreal.vn/van-phong-cho-thue/tran-nao';
@@ -44,10 +48,8 @@ let width = 1, height = 1;
 let lastTrigger;
 let characterCamera;
 let characterFlight;
-let dungeon;
-let dungeonFrame;
-let dungeonStart;
-let dungeonDrag;
+let characterFrame;
+let characterDrag;
 const look = {x:0,y:0,targetX:0,targetY:0};
 
 const camera = new T.PerspectiveCamera(36,1,.1,250);
@@ -75,10 +77,6 @@ function resize() {
 
 function render() {
   if (!renderer) return;
-  if (dungeonStart !== undefined) {
-    dungeon.draw(renderer,camera.aspect,reduceMotion.matches ? 0 : (performance.now()-dungeonStart)/1000,look.x,look.y,0);
-    return;
-  }
   const horizontal = orbit.range*Math.cos(orbit.pitch);
   center.set(orbit.x,orbit.y,orbit.z);
   camera.position.set(orbit.x+horizontal*Math.sin(orbit.angle),orbit.y+orbit.range*Math.sin(orbit.pitch),orbit.z+horizontal*Math.cos(orbit.angle));
@@ -229,6 +227,7 @@ function openMember(member, trigger) {
   $('#member-slogan').textContent = `“${member.slogan}”`;
   $('#member-hobbies').replaceChildren(...member.hobbies.map(hobby=>{const chip=document.createElement('span');chip.textContent=hobby;return chip;}));
   profile.showModal();
+  recordEncounter(member);
 }
 
 function introduceCharacter(member, trigger) {
@@ -242,7 +241,8 @@ function introduceCharacter(member, trigger) {
     characterFlight = undefined;
     stage.removeAttribute('aria-busy');
     character.hidden = false;
-    startDungeon();
+    startCharacterMotion();
+    recordEncounter(member);
     $('#character-name').focus({preventScroll:true});
   };
   if (reduceMotion.matches) {
@@ -283,7 +283,7 @@ function closeCharacter(restoreFocus = true) {
   cancelAnimationFrame(characterFlight);
   characterFlight = undefined;
   character.hidden = true;
-  stopDungeon();
+  stopCharacterMotion();
   stage.classList.remove('character-active');
   stage.removeAttribute('aria-busy');
   markers.inert = false;
@@ -297,42 +297,26 @@ function closeCharacter(restoreFocus = true) {
   if (restoreFocus) lastTrigger?.focus({preventScroll:true});
 }
 
-function showDungeonFrame(now) {
-  const elapsed = (now-dungeonStart)/1000;
-  const motionOn = !reduceMotion.matches;
+function updateCharacterLook() {
   look.x += (look.targetX-look.x)*.11;
   look.y += (look.targetY-look.y)*.11;
   character.style.setProperty('--look-x',`${look.x}`);
   character.style.setProperty('--look-y',`${look.y}`);
-  if (renderer) {
-    const entry = motionOn ? Math.max(0,1-elapsed/1.15)**3 : 0;
-    const drift = motionOn ? Math.sin(elapsed*.87)*.12 : 0;
-    dungeon.draw(renderer,camera.aspect,motionOn ? elapsed : 0,look.x+drift,look.y,entry);
-  }
-  if (motionOn) dungeonFrame = requestAnimationFrame(showDungeonFrame);
+  if (!reduceMotion.matches) characterFrame = requestAnimationFrame(updateCharacterLook);
 }
 
-function startDungeon() {
-  if (renderer) dungeon ??= makeDungeon();
-  stage.classList.add('dungeon-ready');
-  stage.classList.toggle('dungeon-webgl',Boolean(renderer));
-  viewport.style.visibility = renderer ? '' : 'hidden';
-  dungeonStart = performance.now();
-  if (reduceMotion.matches) {
-    showDungeonFrame(dungeonStart);
-  } else {
-    dungeonFrame = requestAnimationFrame(showDungeonFrame);
-  }
+function startCharacterMotion() {
+  stage.classList.add('character-ready');
+  if (!reduceMotion.matches) characterFrame = requestAnimationFrame(updateCharacterLook);
 }
 
-function stopDungeon() {
-  cancelAnimationFrame(dungeonFrame);
-  dungeonStart = undefined;
-  dungeonDrag = undefined;
+function stopCharacterMotion() {
+  cancelAnimationFrame(characterFrame);
+  characterDrag = undefined;
   Object.assign(look,{x:0,y:0,targetX:0,targetY:0});
   character.style.removeProperty('--look-x');
   character.style.removeProperty('--look-y');
-  stage.classList.remove('dungeon-ready','dungeon-webgl');
+  stage.classList.remove('character-ready');
   viewport.style.visibility = fallback.hidden ? '' : 'hidden';
 }
 
@@ -342,21 +326,34 @@ function setLook(x,y) {
   look.targetY = T.MathUtils.clamp(y,-1,1);
 }
 
+function recordEncounter(member) {
+  if (encountered.size >= torchGoal) return;
+  encountered.add(`${member.floor}:${member.seat}`);
+  const ready = encountered.size === torchGoal;
+  $('#unity-caption').textContent = ready ? 'Đủ 3/3 · Sẵn sàng thắp đuốc' : `Gặp 3 đồng đội · ${encountered.size}/3`;
+  $('#open-unity').classList.toggle('unity-ready',ready);
+  unity.querySelectorAll('.unity-sparks span').forEach((spark,index)=>spark.classList.toggle('lit',index<encountered.size));
+  if (ready) {
+    $('#unity-instructions').textContent = 'Ba đốm lửa đã hội tụ. Hãy cùng thắp ngọn đuốc của team.';
+    $('#light-torch').hidden = false;
+  }
+}
+
 character.addEventListener('pointermove',event=>{
   if (event.pointerType==='mouse') {
     const bounds=character.getBoundingClientRect();
     setLook((event.clientX-bounds.left)/bounds.width*2-1,(event.clientY-bounds.top)/bounds.height*2-1);
-  } else if (dungeonDrag?.id===event.pointerId) {
-    setLook((event.clientX-dungeonDrag.x)/100,(event.clientY-dungeonDrag.y)/125);
+  } else if (characterDrag?.id===event.pointerId) {
+    setLook((event.clientX-characterDrag.x)/100,(event.clientY-characterDrag.y)/125);
   }
 });
 characterLook.addEventListener('pointerdown',event=>{
   if (event.pointerType==='mouse') return;
-  dungeonDrag={id:event.pointerId,x:event.clientX,y:event.clientY};
+  characterDrag={id:event.pointerId,x:event.clientX,y:event.clientY};
   characterLook.setPointerCapture(event.pointerId);
 });
 for (const event of ['pointerup','pointercancel','lostpointercapture']) {
-  characterLook.addEventListener(event,()=>{ dungeonDrag=undefined;setLook(0,0); });
+  characterLook.addEventListener(event,()=>{ characterDrag=undefined;setLook(0,0); });
 }
 character.addEventListener('pointerleave',()=>setLook(0,0));
 characterLook.addEventListener('keydown',event=>{
@@ -381,9 +378,22 @@ $('#reset').addEventListener('click',()=>{ if (!motion) { Object.assign(orbit,de
 $('#plan').addEventListener('click',togglePlan);
 $('#reference').addEventListener('click',event=>{ if(view!=='tower' && renderer){event.preventDefault();togglePlan();} });
 $('#close-profile').addEventListener('click',()=>profile.close());
+$('#open-team-flag').addEventListener('click',()=>$('#team-flag').showModal());
+$('#close-team-flag').addEventListener('click',()=>$('#team-flag').close());
+$('#open-unity').addEventListener('click',()=>unity.showModal());
+$('#close-unity').addEventListener('click',()=>unity.close());
+$('#light-torch').addEventListener('click',()=>{
+  unity.classList.add('torch-lit');
+  $('#unity-title').textContent = 'Ngọn đuốc đã sáng';
+  $('#unity-instructions').hidden = true;
+  $('#light-torch').hidden = true;
+  $('#unity-finale').hidden = false;
+  $('#unity-caption').textContent = 'Đã thắp ngọn đuốc chung';
+  $('#close-unity').focus();
+});
 $('#character-back').addEventListener('click',()=>closeCharacter());
 document.addEventListener('keydown',event=>{
-  if (event.key === 'Escape' && characterCamera) closeCharacter();
+  if (event.key === 'Escape' && characterCamera && !$('#team-flag').open) closeCharacter();
 });
 profile.addEventListener('close',()=>lastTrigger?.focus());
 profile.addEventListener('click',event=>{ if(event.target===profile){ const r=profile.getBoundingClientRect(); if(event.clientX<r.left||event.clientX>r.right||event.clientY<r.top||event.clientY>r.bottom) profile.close(); } });
@@ -438,11 +448,6 @@ function initScene() {
     event.preventDefault();
     renderer=null;
     plan=false;
-    if (dungeonStart !== undefined) {
-      stage.classList.remove('dungeon-webgl');
-      showView(view);
-      return;
-    }
     showView(view);
   });
 }

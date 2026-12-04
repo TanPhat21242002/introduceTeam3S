@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#0a111d">
-  <meta name="description" content="Khám phá XL Building và gặp gỡ đồng đội TGL Solutions trong chuyến company trip.">
-  <title>TGL Company Trip · XL Building</title>
+  <meta name="description" content="SANG – SẮC – SÁNG · Khám phá XL Building và gặp gỡ đồng đội trong chuyến company trip.">
+  <title>SANG – SẮC – SÁNG · Company Trip</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -14,16 +14,22 @@
 </head>
 <body>
   <header class="topbar">
-    <a class="brand" href="./" aria-label="TGL Company Trip, trang chủ"><span class="brand-mark" data-icon="layers"></span><span>TGL <b>SOLUTIONS</b></span></a>
+    <a class="brand team-brand" href="./" aria-label="SANG – SẮC – SÁNG, trang chủ">
+      <span class="brand-mark"><img src="./assets/team-logo.png" alt="Logo chính thức của team"></span>
+      <span>SANG – SẮC – SÁNG</span>
+    </a>
     <span class="top-title">COMPANY TRIP</span>
-    <a class="map-link" href="https://maps.app.goo.gl/2aXL3SBGZLfjyY9j8" target="_blank" rel="noopener noreferrer" data-icon="pin">Bản đồ</a>
+    <div class="header-actions">
+      <button class="map-link" id="open-team-flag" data-icon="flag">Lá cờ</button>
+      <a class="map-link" href="https://maps.app.goo.gl/2aXL3SBGZLfjyY9j8" target="_blank" rel="noopener noreferrer" data-icon="pin">Bản đồ</a>
+    </div>
   </header>
   <main class="layout">
     <aside class="sidebar" aria-label="Khám phá văn phòng">
       <div class="intro">
         <p class="eyebrow"><span></span> OFFICE TOUR</p>
         <h1>XL<br><em>Building</em></h1>
-        <p class="intro-text">Ghé văn phòng và gặp những người bạn sẽ đồng hành trong chuyến đi.</p>
+        <p class="intro-text team-motto">HỢP SẮC THÀNH DANH – HỢP LỰC THÀNH ĐỈNH</p>
         <p class="address" data-icon="pin">167 Trần Não · TP. Hồ Chí Minh</p>
       </div>
       <nav class="floor-nav" aria-label="Chọn điểm đến">
@@ -33,6 +39,9 @@
         <button class="floor-item" data-view="3" aria-pressed="false"><span class="floor-icon floor-number">03</span><span class="floor-text"><strong>Tầng 3</strong><small>Văn phòng TGL</small></span><span class="indicator"></span></button>
       </nav>
       <button class="primary" id="tour" data-icon="layers">Vào tòa nhà</button>
+      <button class="unity-button" id="open-unity" data-icon="flame">
+        <span><strong>Cùng thắp đuốc</strong><small id="unity-caption" aria-live="polite">Gặp 3 đồng đội · 0/3</small></span>
+      </button>
       <p class="demo"><span></span> BẢN DEMO</p>
     </aside>
     <section class="stage" aria-label="Mô hình văn phòng tương tác">
@@ -51,8 +60,8 @@
         <div class="character-art" id="character-look" aria-label="Điều chỉnh góc nhìn nhân vật bằng phím mũi tên" tabindex="0">
           <img src="./assets/character-a01.png" alt="Đồng đội mặc áo hoodie đen, đeo kính và giơ tay chữ V" decoding="async">
         </div>
-        <div class="dungeon-title">
-          <p>TẦNG 6 · GHẾ A01</p>
+        <div class="character-title">
+          <p>SANG – SẮC – SÁNG · A01</p>
           <h2 id="character-name" tabindex="-1">Giới thiệu nhân vật</h2>
         </div>
         <button class="character-back" id="character-back" data-icon="back">Về mặt bằng</button>
@@ -62,7 +71,7 @@
           <section class="character-note note-slogan"><h3>Slogan</h3><p>“Sẵn sàng lên đường!”</p></section>
           <section class="character-note note-bio"><h3>Giới thiệu</h3><p>Thành viên company trip<br><span>Tuổi · Chờ cập nhật</span></p></section>
         </div>
-        <div class="dungeon-foot"><small>Bản demo · Nội dung minh họa</small><small class="look-hint">Di chuột hoặc kéo để đổi góc nhìn</small></div>
+        <div class="character-foot"><small>Bản demo · Nội dung minh họa</small><small class="look-hint">Di chuột hoặc kéo để đổi góc nhìn</small></div>
       </section>
       <div class="flash" aria-hidden="true"></div>
     </section>
@@ -71,6 +80,27 @@
     <button class="close" id="close-profile" aria-label="Đóng hồ sơ" data-icon="close"></button>
     <div class="profile-cover"><img id="member-photo" alt=""></div>
     <div class="profile-content"><p class="eyebrow" id="member-seat"></p><h2 id="member-name"></h2><p class="age" id="member-age"></p><blockquote id="member-slogan"></blockquote><h3>Sở thích</h3><div class="hobbies" id="member-hobbies"></div><small>Hồ sơ và ảnh minh họa</small></div>
+  </dialog>
+  <dialog id="team-flag" aria-labelledby="team-flag-title">
+    <header class="flag-header">
+      <div><h2 id="team-flag-title">Lá cờ của team</h2><p>ĐANG HOÀN THIỆN</p></div>
+      <button class="close" id="close-team-flag" aria-label="Đóng bản demo lá cờ" data-icon="close"></button>
+    </header>
+    <img src="./assets/team-flag-demo.png" alt="Lá cờ mẫu của team SANG – SẮC – SÁNG với ba chú chim cánh cụt cầm đuốc trên bãi biển" loading="lazy" decoding="async">
+  </dialog>
+  <dialog id="unity" aria-labelledby="unity-title">
+    <button class="close" id="close-unity" aria-label="Quay lại tour" data-icon="close"></button>
+    <div class="unity-emblem"><img src="./assets/team-logo.png" alt=""></div>
+    <div class="unity-sparks" aria-hidden="true">
+      <span data-icon="flame"></span><span data-icon="flame"></span><span data-icon="flame"></span>
+    </div>
+    <h2 id="unity-title">Cùng thắp đuốc</h2>
+    <p id="unity-instructions">Mở hồ sơ của 3 đồng đội khác nhau. Mỗi người góp một đốm lửa vào ngọn đuốc chung.</p>
+    <div id="unity-finale" hidden>
+      <p>Mỗi người một sắc. Chúng mình đi cùng nhau, góp sức và cùng về đích.</p>
+      <strong>HỢP SẮC THÀNH DANH – HỢP LỰC THÀNH ĐỈNH</strong>
+    </div>
+    <button class="primary" id="light-torch" hidden data-icon="flame">Thắp ngọn đuốc chung</button>
   </dialog>
   <script type="module" src="./app.js"></script>
 </body>
