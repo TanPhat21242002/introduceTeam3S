@@ -1,0 +1,284 @@
+import { T, floorPoint, makeTower, makeOffice } from './model.js';
+import { team } from './team.js';
+
+const $ = (selector) => document.querySelector(selector);
+const icons = {
+  layers: 'M12 3 3 8l9 5 9-5-9-5ZM3 12l9 5 9-5M3 16l9 5 9-5',
+  pin: 'M20 10c0 6-8 11-8 11s-8-5-8-11a8 8 0 1 1 16 0ZM12 13a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z',
+  building: 'M4 21h16M6 21V4h12v17M9 8h1m4 0h1M9 12h1m4 0h1m-6 4h1m4 0h1m-3 5v-3',
+  plus: 'M12 5v14M5 12h14', minus: 'M5 12h14', close: 'm6 6 12 12M18 6 6 18',
+  reset: 'M4 11a8 8 0 1 1 2 6M4 5v6h6',
+  mouse: 'M7 3h10a3 3 0 0 1 3 3v10a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5V6a3 3 0 0 1 3-3Zm5 1v5',
+  plan: 'M3 3h18v18H3V3Zm8 0v7H3m13 11v-6h5',
+};
+function icon(name) {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg','svg');
+  svg.setAttribute('viewBox','0 0 24 24'); svg.setAttribute('aria-hidden','true');
+  const path = document.createElementNS(svg.namespaceURI,'path'); path.setAttribute('d',icons[name]); svg.append(path);
+  return svg;
+}
+document.querySelectorAll('[data-icon]').forEach(node=>node.prepend(icon(node.dataset.icon)));
+
+const viewport = $('#viewport');
+const stage = $('.stage');
+const markers = $('#markers');
+const fallback = $('#fallback');
+const fallbackImage = $('#fallback-image');
+const fallbackMarkers = $('#fallback-markers');
+const profile = $('#profile');
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
+const floorButtons = [...document.querySelectorAll('[data-view]')];
+const mapUrl = 'https://cyberreal.vn/van-phong-cho-thue/tran-nao';
+const scenes = {};
+let view = 'tower';
+let plan = false;
+let motion;
+let renderer;
+let tower;
+let pins = [];
+let width = 1, height = 1;
+let lastTrigger;
+
+const camera = new T.PerspectiveCamera(36,1,.1,250);
+const scene = new T.Scene();
+const ray = new T.Raycaster();
+const center = new T.Vector3();
+const pointer = new T.Vector2();
+const position = new T.Vector3();
+const orbit = { angle: .47, pitch: .29, range: 38, y: 8 };
+
+function defaults(next = view) {
+  if (next === 'tower') return { angle:.47, pitch:.29, range:Math.max(35,25/camera.aspect), y:7.9 };
+  return {angle:.12,pitch:1.11,range:Math.max(next==='3'?45:39,39/camera.aspect),y:0};
+}
+
+function resize() {
+  width = viewport.clientWidth || 1; height = viewport.clientHeight || 1;
+  camera.aspect = width/height;
+  camera.updateProjectionMatrix();
+  if (renderer) renderer.setSize(width,height,false);
+  Object.assign(orbit,defaults());
+  if (motion) motion.incoming = defaults(motion.next);
+  placeFallbackMarkers();
+}
+
+function render() {
+  if (!renderer) return;
+  const horizontal = orbit.range*Math.cos(orbit.pitch);
+  center.set(0,orbit.y,0);
+  camera.position.set(horizontal*Math.sin(orbit.angle),orbit.y+orbit.range*Math.sin(orbit.pitch),horizontal*Math.cos(orbit.angle));
+  camera.lookAt(center);
+  renderer.render(scene,camera);
+  pins.forEach(({button,point,offset=0})=>{
+    position.copy(point).project(camera);
+    const x=(position.x+1)*width/2+offset, y=(1-position.y)*height/2;
+    button.style.visibility = position.z > 1 || x < 15 || x > width-15 || y < 15 || y > height-15 ? 'hidden' : '';
+    button.style.transform = `translate(${x}px,${y}px) translate(-50%,-50%)`;
+  });
+}
+
+function makePin(parent, title, accessible, appearance, action) {
+  const button = document.createElement('button');
+  button.type = 'button'; button.className = `model-marker ${appearance}`; button.textContent = title;
+  button.setAttribute('aria-label',accessible); button.title = accessible;
+  button.addEventListener('click',()=>action(button));
+  parent.append(button);
+  return button;
+}
+
+function populatePins() {
+  pins = [];
+  markers.replaceChildren(); fallbackMarkers.replaceChildren(); fallbackMarkers.className = '';
+  if (view === 'tower') {
+    const parent = renderer ? markers : fallbackMarkers;
+    if (!renderer) parent.className = 'floor-hotspots';
+    for(const [floor,y] of [['6',14.62],['3',7.87]]) {
+      const button = makePin(parent,`Tầng ${floor}`,`Vào văn phòng tầng ${floor}`,'',()=>go(floor));
+      if (renderer) pins.push({button,point:new T.Vector3(5.4,y,3.5),offset:34});
+    }
+    return;
+  }
+  for (const member of team.filter(person=>person.floor===view)) {
+    const accessible = `${member.seat} · Xem hồ sơ ${member.name}`;
+    if (renderer && !plan) {
+      const button = makePin(markers,member.seat,accessible,'seat',trigger=>openMember(member,trigger));
+      pins.push({button,point:floorPoint(view,member.x,member.y,1.08)});
+    } else {
+      fallbackMarkers.className = 'fallback-positions';
+      const button = makePin(fallbackMarkers,member.seat,accessible,'seat',trigger=>openMember(member,trigger));
+      button.dataset.x=member.x; button.dataset.y=member.y;
+    }
+  }
+  placeFallbackMarkers();
+}
+
+function placeFallbackMarkers() {
+  if (fallback.hidden || view === 'tower' || !fallbackImage.naturalWidth) return;
+  const frame = fallback.getBoundingClientRect(), image = fallbackImage.getBoundingClientRect();
+  const scale = Math.min(image.width/fallbackImage.naturalWidth,image.height/fallbackImage.naturalHeight);
+  const w=fallbackImage.naturalWidth*scale, h=fallbackImage.naturalHeight*scale;
+  for (const button of fallbackMarkers.children) {
+    button.style.left = `${image.left-frame.left+(image.width-w)/2+w*Number(button.dataset.x)/100}px`;
+    button.style.top = `${image.top-frame.top+(image.height-h)/2+h*Number(button.dataset.y)/100}px`;
+  }
+}
+
+function showView(next) {
+  view = next;
+  for (const [key,value] of Object.entries(scenes)) value.visible = key === next;
+  floorButtons.forEach(button=>{
+    const active=button.dataset.view===next;
+    button.classList.toggle('active',active);
+    button.setAttribute('aria-pressed',String(active));
+  });
+  const exterior = next==='tower';
+  fallback.hidden = Boolean(renderer && !plan);
+  viewport.style.visibility = fallback.hidden ? '' : 'hidden';
+  const imageSource = exterior ? './assets/xl-building.jpg' : `./assets/tang-${next}.png`;
+  if (fallbackImage.getAttribute('src') !== imageSource) fallbackImage.src = imageSource;
+  fallbackImage.alt = exterior ? 'Mặt tiền XL Building' : `Sơ đồ văn phòng tầng ${next}`;
+  $('#view-label').textContent = plan || !renderer ? (exterior ? 'ẢNH THỰC TẾ' : 'SƠ ĐỒ TẦNG') : 'GÓC NHÌN 3D';
+  $('#view-name').textContent = exterior ? 'Ngoại cảnh tòa nhà' : `Văn phòng · Tầng ${next}`;
+  $('#tour').lastChild.textContent = exterior ? 'Vào tòa nhà' : 'Về tổng quan';
+  $('#tip').lastChild.textContent = exterior ? (renderer ? 'Kéo để xoay · Bấm vào tòa nhà để vào' : 'Chọn tầng để vào văn phòng') : (fallback.hidden ? 'Kéo để xoay · Chọn ghế để xem hồ sơ' : 'Chọn ghế để xem hồ sơ');
+  $('#reference').textContent = exterior ? 'Ảnh tham chiếu' : (fallback.hidden ? 'Xem sơ đồ' : 'Xem mô hình 3D');
+  $('#reference').href = exterior ? mapUrl : imageSource;
+  $('#reference').target = exterior || !renderer ? '_blank' : '_self';
+  $('#plan').hidden = exterior || !renderer;
+  $('#plan').setAttribute('aria-pressed',String(plan));
+  for (const selector of ['#zoom-in','#zoom-out','#reset']) $(selector).hidden = !fallback.hidden;
+  populatePins();
+  render();
+}
+
+function togglePlan() {
+  if (view==='tower' || !renderer || motion) return;
+  plan = !plan;
+  showView(view);
+}
+
+function go(next) {
+  if (next===view || motion) return;
+  if (!renderer || plan || reduceMotion.matches) {
+    plan=false; Object.assign(orbit,defaults(next)); showView(next); return;
+  }
+  const fromTower=view==='tower', toTower=next==='tower';
+  // Rise toward the selected facade, then match the movement to the floor reveal.
+  const targetHeight = next==='3' ? 7.87 : 14.62;
+  motion = {
+    next, start: performance.now(), duration: fromTower || toTower ? 1270 : 720, original:{...orbit},
+    exit: fromTower ? {angle:orbit.angle-.30,pitch:.19,range:10,y:targetHeight} : {angle:orbit.angle+.43,pitch:.9,range:orbit.range*.82,y:0},
+    incoming: defaults(next), switched:false,
+  };
+  markers.style.visibility = 'hidden';
+  markers.inert = true;
+  stage.setAttribute('aria-busy','true');
+  requestAnimationFrame(animate);
+}
+
+const lerpOrbit = (from,to,t)=>Object.keys(from).forEach(key=>{ orbit[key] = T.MathUtils.lerp(from[key],to[key],t); });
+function animate(now) {
+  const fraction=Math.min(1,(now-motion.start)/motion.duration);
+  const seam=.54;
+  const flash=$('.flash');
+  flash.style.opacity=String(Math.max(0,1-Math.abs(fraction-seam)/.15)*.82);
+  viewport.style.filter=`blur(${Math.max(0,1-Math.abs(fraction-seam)/.20)*8}px)`;
+  if (fraction<seam) lerpOrbit(motion.original,motion.exit,(fraction/seam)**1.6);
+  else {
+    const to=motion.incoming;
+    const arrival={...to,range:to.range*.76,angle:to.angle-.43,pitch:to.pitch*.83};
+    lerpOrbit(arrival,to,1-(1-(fraction-seam)/(1-seam))**3);
+    if (!motion.switched) { motion.switched=true; showView(motion.next); }
+  }
+  render();
+  if (fraction<1) requestAnimationFrame(animate);
+  else { motion=null; flash.style.opacity=''; viewport.style.filter=''; markers.style.visibility=''; markers.inert=false; stage.removeAttribute('aria-busy'); }
+}
+
+function openMember(member, trigger) {
+  lastTrigger = trigger;
+  $('#member-photo').src = `./assets/${member.photo}`;
+  $('#member-photo').alt = `Ảnh minh họa hồ sơ ${member.name}`;
+  $('#member-name').textContent = member.name;
+  $('#member-age').textContent = `${member.age} tuổi`;
+  $('#member-seat').textContent = `TẦNG ${member.floor} · GHẾ ${member.seat}`;
+  $('#member-slogan').textContent = `“${member.slogan}”`;
+  $('#member-hobbies').replaceChildren(...member.hobbies.map(hobby=>{const chip=document.createElement('span');chip.textContent=hobby;return chip;}));
+  profile.showModal();
+}
+
+function zoom(factor) {
+  if (motion || plan || !renderer) return;
+  const base=defaults().range;
+  orbit.range=T.MathUtils.clamp(orbit.range*factor,base*.58,base*1.65);
+  render();
+}
+
+floorButtons.forEach(button=>button.addEventListener('click',()=>go(button.dataset.view)));
+$('#tour').addEventListener('click',()=>go(view==='tower'?'6':'tower'));
+$('#zoom-in').addEventListener('click',()=>zoom(.86)); $('#zoom-out').addEventListener('click',()=>zoom(1.16));
+$('#reset').addEventListener('click',()=>{ if (!motion) { Object.assign(orbit,defaults());render(); } });
+$('#plan').addEventListener('click',togglePlan);
+$('#reference').addEventListener('click',event=>{ if(view!=='tower' && renderer){event.preventDefault();togglePlan();} });
+$('#close-profile').addEventListener('click',()=>profile.close());
+profile.addEventListener('close',()=>lastTrigger?.focus());
+profile.addEventListener('click',event=>{ if(event.target===profile){ const r=profile.getBoundingClientRect(); if(event.clientX<r.left||event.clientX>r.right||event.clientY<r.top||event.clientY>r.bottom) profile.close(); } });
+fallbackImage.addEventListener('load',placeFallbackMarkers);
+
+function initScene() {
+  try { renderer=new T.WebGLRenderer({alpha:true,antialias:true,powerPreference:'high-performance'}); }
+  catch { return; }
+  renderer.setPixelRatio(Math.min(devicePixelRatio,1.8));
+  renderer.toneMapping=T.ACESFilmicToneMapping;
+  renderer.toneMappingExposure=1.23;
+  viewport.append(renderer.domElement);
+  const key = new T.DirectionalLight(0xe7f8ff, 3.0); key.position.set(-8,16,9);
+  const rim = new T.DirectionalLight(0x61aec8, 1.55); rim.position.set(8,5,-8);
+  scene.add(key,rim,new T.HemisphereLight(0xaacfed,0x263548,1.85));
+  const building = makeTower();
+  tower=building.tower;
+  Object.assign(scenes,{tower:building.group,'6':makeOffice('6'),'3':makeOffice('3')});
+  scene.add(...Object.values(scenes));
+  const grid=new T.GridHelper(130,65,0x45728e,0x335068);
+  grid.position.y=-1.05;
+  grid.material.opacity=.30;grid.material.transparent=true;
+  scene.add(grid);
+  const canvas=renderer.domElement;
+  let drag;
+  canvas.addEventListener('pointerdown',event=>{
+    if (!event.isPrimary || event.button!==0 || motion) return;
+    drag={id:event.pointerId,x:event.clientX,y:event.clientY,angle:orbit.angle,pitch:orbit.pitch,moved:false};
+    canvas.setPointerCapture(event.pointerId);
+  });
+  canvas.addEventListener('pointermove',event=>{
+    if (!drag || drag.id!==event.pointerId || motion) return;
+    const dx=event.clientX-drag.x,dy=event.clientY-drag.y;
+    if (Math.hypot(dx,dy)>5) drag.moved=true;
+    if (!drag.moved) return;
+    orbit.angle=drag.angle-dx*.008;orbit.pitch=T.MathUtils.clamp(drag.pitch+dy*.006,.08,1.51);render();
+  });
+  canvas.addEventListener('pointerup',event=>{
+    if (!drag || drag.id!==event.pointerId) return;
+    if (!drag.moved && view==='tower' && !motion) {
+      const r=canvas.getBoundingClientRect();
+      pointer.set((event.clientX-r.left)/r.width*2-1,1-(event.clientY-r.top)/r.height*2);
+      ray.setFromCamera(pointer,camera);
+      const hits=ray.intersectObject(tower,true);
+      if(hits.length) go(Math.abs(hits[0].point.y-7.87)<1.07?'3':'6');
+    }
+    drag=null;
+  });
+  canvas.addEventListener('pointercancel',()=>{drag=null;});
+  canvas.addEventListener('wheel',event=>{ if(event.ctrlKey) return; event.preventDefault();zoom(Math.exp(T.MathUtils.clamp(event.deltaY,-100,100)*.002)); },{passive:false});
+  canvas.addEventListener('webglcontextlost',event=>{
+    event.preventDefault();
+    renderer=null;
+    plan=false;
+    showView(view);
+  });
+}
+
+initScene();
+resize();
+showView('tower');
+new ResizeObserver(()=>{ resize(); render(); }).observe(viewport);

@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0a111d">
+  <meta name="description" content="Khám phá XL Building và gặp gỡ đồng đội TGL Solutions trong chuyến company trip.">
+  <title>TGL Company Trip · XL Building</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="./" aria-label="TGL Company Trip, trang chủ"><span class="brand-mark" data-icon="layers"></span><span>TGL <b>SOLUTIONS</b></span></a>
+    <span class="top-title">COMPANY TRIP</span>
+    <a class="map-link" href="https://maps.app.goo.gl/2aXL3SBGZLfjyY9j8" target="_blank" rel="noopener noreferrer" data-icon="pin">Bản đồ</a>
+  </header>
+  <main class="layout">
+    <aside class="sidebar" aria-label="Khám phá văn phòng">
+      <div class="intro">
+        <p class="eyebrow"><span></span> OFFICE TOUR</p>
+        <h1>XL<br><em>Building</em></h1>
+        <p class="intro-text">Ghé văn phòng và gặp những người bạn sẽ đồng hành trong chuyến đi.</p>
+        <p class="address" data-icon="pin">167 Trần Não · TP. Hồ Chí Minh</p>
+      </div>
+      <nav class="floor-nav" aria-label="Chọn điểm đến">
+        <h2>KHÁM PHÁ VĂN PHÒNG</h2>
+        <button class="floor-item active" data-view="tower" aria-pressed="true"><span class="floor-icon" data-icon="building"></span><span class="floor-text"><strong>Tổng quan</strong><small>XL Building</small></span><span class="indicator"></span></button>
+        <button class="floor-item" data-view="6" aria-pressed="false"><span class="floor-icon floor-number">06</span><span class="floor-text"><strong>Tầng 6</strong><small>Văn phòng TGL</small></span><span class="indicator"></span></button>
+        <button class="floor-item" data-view="3" aria-pressed="false"><span class="floor-icon floor-number">03</span><span class="floor-text"><strong>Tầng 3</strong><small>Văn phòng TGL</small></span><span class="indicator"></span></button>
+      </nav>
+      <button class="primary" id="tour" data-icon="layers">Vào tòa nhà</button>
+      <p class="demo"><span></span> BẢN DEMO</p>
+    </aside>
+    <section class="stage" aria-label="Mô hình văn phòng tương tác">
+      <div id="viewport" class="viewport"></div>
+      <div id="fallback" class="fallback" hidden><img id="fallback-image" src="./assets/xl-building.jpg" alt="Mặt tiền XL Building"><div id="fallback-markers"></div></div>
+      <div id="markers" class="markers"></div>
+      <div class="stage-head"><span class="view-label"><i></i><span id="view-label">GÓC NHÌN 3D</span></span><div class="view-name" id="view-name">Ngoại cảnh tòa nhà</div></div>
+      <div class="toolbar" aria-label="Điều khiển góc nhìn">
+        <button id="zoom-in" data-icon="plus" aria-label="Phóng to" title="Phóng to"></button>
+        <button id="zoom-out" data-icon="minus" aria-label="Thu nhỏ" title="Thu nhỏ"></button>
+        <button id="reset" data-icon="reset" aria-label="Đặt lại góc nhìn" title="Đặt lại góc nhìn"></button>
+        <button id="plan" data-icon="plan" aria-label="Xem sơ đồ tầng" title="Xem sơ đồ tầng" aria-pressed="false" hidden></button>
+      </div>
+      <div class="stage-foot"><span id="tip" data-icon="mouse">Kéo để xoay · Bấm vào tòa nhà để vào</span><span class="stage-source"><a id="reference" href="https://cyberreal.vn/van-phong-cho-thue/tran-nao" target="_blank" rel="noopener noreferrer">Ảnh tham chiếu</a></span></div>
+      <div class="flash" aria-hidden="true"></div>
+    </section>
+  </main>
+  <dialog id="profile" aria-labelledby="member-name">
+    <button class="close" id="close-profile" aria-label="Đóng hồ sơ" data-icon="close"></button>
+    <div class="profile-cover"><img id="member-photo" alt=""></div>
+    <div class="profile-content"><p class="eyebrow" id="member-seat"></p><h2 id="member-name"></h2><p class="age" id="member-age"></p><blockquote id="member-slogan"></blockquote><h3>Sở thích</h3><div class="hobbies" id="member-hobbies"></div><small>Hồ sơ và ảnh minh họa</small></div>
+  </dialog>
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
