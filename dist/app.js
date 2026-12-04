@@ -1,4 +1,4 @@
-import { T, floorPoint, makeTower, makeOffice } from './model.js';
+import { T, floorPoint, makeTower, makeOffice, makeCharacterOffice, makeCoast } from './model.js';
 import { team } from './team.js';
 
 const $ = (selector) => document.querySelector(selector);
@@ -12,7 +12,6 @@ const icons = {
   plan: 'M3 3h18v18H3V3Zm8 0v7H3m13 11v-6h5',
   back: 'm11 5-7 7 7 7M4 12h16',
   flag: 'M5 21V3m0 1c5-4 9 4 15 0v10c-6 4-10-4-15 0',
-  flame: 'M12 22a7 7 0 0 1-7-7c0-4 3-6 5-10 0 3 2 4 3 5 2-3 3-5 2-8 5 4 6 8 6 12a8 8 0 0 1-9 8Zm0 0c-3-1-4-3-3-5 .4-1 1-2 2-3 0 2 3 2 3 5 0 1-.5 2-2 3Z',
 };
 function icon(name) {
   const svg = document.createElementNS('http://www.w3.org/2000/svg','svg');
@@ -31,9 +30,6 @@ const fallbackMarkers = $('#fallback-markers');
 const profile = $('#profile');
 const character = $('#character');
 const characterLook = $('#character-look');
-const unity = $('#unity');
-const encountered = new Set();
-const torchGoal = 3;
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const floorButtons = [...document.querySelectorAll('[data-view]')];
 const mapUrl = 'https://cyberreal.vn/van-phong-cho-thue/tran-nao';
@@ -43,6 +39,7 @@ let plan = false;
 let motion;
 let renderer;
 let tower;
+let grid;
 let pins = [];
 let width = 1, height = 1;
 let lastTrigger;
@@ -50,6 +47,7 @@ let characterCamera;
 let characterFlight;
 let characterFrame;
 let characterDrag;
+let characterOffice;
 const look = {x:0,y:0,targetX:0,targetY:0};
 
 const camera = new T.PerspectiveCamera(36,1,.1,250);
@@ -77,6 +75,10 @@ function resize() {
 
 function render() {
   if (!renderer) return;
+  if (stage.classList.contains('office-backdrop')) {
+    characterOffice.render(renderer,camera.aspect,look.x,look.y);
+    return;
+  }
   const horizontal = orbit.range*Math.cos(orbit.pitch);
   center.set(orbit.x,orbit.y,orbit.z);
   camera.position.set(orbit.x+horizontal*Math.sin(orbit.angle),orbit.y+orbit.range*Math.sin(orbit.pitch),orbit.z+horizontal*Math.cos(orbit.angle));
@@ -149,6 +151,8 @@ function showView(next) {
     button.setAttribute('aria-pressed',String(active));
   });
   const exterior = next==='tower';
+  stage.classList.toggle('coastal-view',exterior && Boolean(renderer));
+  if (grid) grid.visible = !exterior;
   fallback.hidden = Boolean(renderer && !plan);
   viewport.style.visibility = fallback.hidden ? '' : 'hidden';
   const imageSource = exterior ? './assets/xl-building.jpg' : `./assets/tang-${next}.png`;
@@ -227,7 +231,6 @@ function openMember(member, trigger) {
   $('#member-slogan').textContent = `“${member.slogan}”`;
   $('#member-hobbies').replaceChildren(...member.hobbies.map(hobby=>{const chip=document.createElement('span');chip.textContent=hobby;return chip;}));
   profile.showModal();
-  recordEncounter(member);
 }
 
 function introduceCharacter(member, trigger) {
@@ -242,7 +245,6 @@ function introduceCharacter(member, trigger) {
     stage.removeAttribute('aria-busy');
     character.hidden = false;
     startCharacterMotion();
-    recordEncounter(member);
     $('#character-name').focus({preventScroll:true});
   };
   if (reduceMotion.matches) {
@@ -298,25 +300,34 @@ function closeCharacter(restoreFocus = true) {
 }
 
 function updateCharacterLook() {
+  characterFrame = undefined;
   look.x += (look.targetX-look.x)*.11;
   look.y += (look.targetY-look.y)*.11;
   character.style.setProperty('--look-x',`${look.x}`);
   character.style.setProperty('--look-y',`${look.y}`);
-  if (!reduceMotion.matches) characterFrame = requestAnimationFrame(updateCharacterLook);
+  render();
+  if (!reduceMotion.matches && Math.hypot(look.targetX-look.x,look.targetY-look.y) > .003) {
+    characterFrame = requestAnimationFrame(updateCharacterLook);
+  }
 }
 
 function startCharacterMotion() {
   stage.classList.add('character-ready');
-  if (!reduceMotion.matches) characterFrame = requestAnimationFrame(updateCharacterLook);
+  if (!renderer) return;
+  characterOffice ??= makeCharacterOffice();
+  viewport.style.visibility = '';
+  stage.classList.add('office-backdrop');
+  render();
 }
 
 function stopCharacterMotion() {
   cancelAnimationFrame(characterFrame);
+  characterFrame = undefined;
   characterDrag = undefined;
   Object.assign(look,{x:0,y:0,targetX:0,targetY:0});
   character.style.removeProperty('--look-x');
   character.style.removeProperty('--look-y');
-  stage.classList.remove('character-ready');
+  stage.classList.remove('character-ready','office-backdrop');
   viewport.style.visibility = fallback.hidden ? '' : 'hidden';
 }
 
@@ -324,19 +335,7 @@ function setLook(x,y) {
   if (reduceMotion.matches) return;
   look.targetX = T.MathUtils.clamp(x,-1,1);
   look.targetY = T.MathUtils.clamp(y,-1,1);
-}
-
-function recordEncounter(member) {
-  if (encountered.size >= torchGoal) return;
-  encountered.add(`${member.floor}:${member.seat}`);
-  const ready = encountered.size === torchGoal;
-  $('#unity-caption').textContent = ready ? 'Đủ 3/3 · Sẵn sàng thắp đuốc' : `Gặp 3 đồng đội · ${encountered.size}/3`;
-  $('#open-unity').classList.toggle('unity-ready',ready);
-  unity.querySelectorAll('.unity-sparks span').forEach((spark,index)=>spark.classList.toggle('lit',index<encountered.size));
-  if (ready) {
-    $('#unity-instructions').textContent = 'Ba đốm lửa đã hội tụ. Hãy cùng thắp ngọn đuốc của team.';
-    $('#light-torch').hidden = false;
-  }
+  if (characterFrame === undefined) characterFrame = requestAnimationFrame(updateCharacterLook);
 }
 
 character.addEventListener('pointermove',event=>{
@@ -380,17 +379,6 @@ $('#reference').addEventListener('click',event=>{ if(view!=='tower' && renderer)
 $('#close-profile').addEventListener('click',()=>profile.close());
 $('#open-team-flag').addEventListener('click',()=>$('#team-flag').showModal());
 $('#close-team-flag').addEventListener('click',()=>$('#team-flag').close());
-$('#open-unity').addEventListener('click',()=>unity.showModal());
-$('#close-unity').addEventListener('click',()=>unity.close());
-$('#light-torch').addEventListener('click',()=>{
-  unity.classList.add('torch-lit');
-  $('#unity-title').textContent = 'Ngọn đuốc đã sáng';
-  $('#unity-instructions').hidden = true;
-  $('#light-torch').hidden = true;
-  $('#unity-finale').hidden = false;
-  $('#unity-caption').textContent = 'Đã thắp ngọn đuốc chung';
-  $('#close-unity').focus();
-});
 $('#character-back').addEventListener('click',()=>closeCharacter());
 document.addEventListener('keydown',event=>{
   if (event.key === 'Escape' && characterCamera && !$('#team-flag').open) closeCharacter();
@@ -411,9 +399,10 @@ function initScene() {
   scene.add(key,rim,new T.HemisphereLight(0xaacfed,0x263548,1.85));
   const building = makeTower();
   tower=building.tower;
+  building.group.add(makeCoast());
   Object.assign(scenes,{tower:building.group,'6':makeOffice('6'),'3':makeOffice('3')});
   scene.add(...Object.values(scenes));
-  const grid=new T.GridHelper(130,65,0x45728e,0x335068);
+  grid=new T.GridHelper(130,65,0x45728e,0x335068);
   grid.position.y=-1.05;
   grid.material.opacity=.30;grid.material.transparent=true;
   scene.add(grid);
@@ -448,6 +437,7 @@ function initScene() {
     event.preventDefault();
     renderer=null;
     plan=false;
+    stage.classList.remove('office-backdrop');
     showView(view);
   });
 }

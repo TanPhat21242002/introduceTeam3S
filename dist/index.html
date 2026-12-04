@@ -39,9 +39,6 @@
         <button class="floor-item" data-view="3" aria-pressed="false"><span class="floor-icon floor-number">03</span><span class="floor-text"><strong>Tầng 3</strong><small>Văn phòng TGL</small></span><span class="indicator"></span></button>
       </nav>
       <button class="primary" id="tour" data-icon="layers">Vào tòa nhà</button>
-      <button class="unity-button" id="open-unity" data-icon="flame">
-        <span><strong>Cùng thắp đuốc</strong><small id="unity-caption" aria-live="polite">Gặp 3 đồng đội · 0/3</small></span>
-      </button>
       <p class="demo"><span></span> BẢN DEMO</p>
     </aside>
     <section class="stage" aria-label="Mô hình văn phòng tương tác">
@@ -87,20 +84,6 @@
       <button class="close" id="close-team-flag" aria-label="Đóng bản demo lá cờ" data-icon="close"></button>
     </header>
     <img src="./assets/team-flag-demo.png" alt="Lá cờ mẫu của team SANG – SẮC – SÁNG với ba chú chim cánh cụt cầm đuốc trên bãi biển" loading="lazy" decoding="async">
-  </dialog>
-  <dialog id="unity" aria-labelledby="unity-title">
-    <button class="close" id="close-unity" aria-label="Quay lại tour" data-icon="close"></button>
-    <div class="unity-emblem"><img src="./assets/team-logo.png" alt=""></div>
-    <div class="unity-sparks" aria-hidden="true">
-      <span data-icon="flame"></span><span data-icon="flame"></span><span data-icon="flame"></span>
-    </div>
-    <h2 id="unity-title">Cùng thắp đuốc</h2>
-    <p id="unity-instructions">Mở hồ sơ của 3 đồng đội khác nhau. Mỗi người góp một đốm lửa vào ngọn đuốc chung.</p>
-    <div id="unity-finale" hidden>
-      <p>Mỗi người một sắc. Chúng mình đi cùng nhau, góp sức và cùng về đích.</p>
-      <strong>HỢP SẮC THÀNH DANH – HỢP LỰC THÀNH ĐỈNH</strong>
-    </div>
-    <button class="primary" id="light-torch" hidden data-icon="flame">Thắp ngọn đuốc chung</button>
   </dialog>
   <script type="module" src="./app.js"></script>
 </body>

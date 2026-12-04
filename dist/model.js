@@ -161,3 +161,129 @@ export function makeOffice(floor) {
   }
   return group;
 }
+
+export function makeCharacterOffice() {
+  const scene = new T.Scene();
+  scene.background = new T.Color(0x101e31);
+  scene.fog = new T.FogExp2(0x172b47,.028);
+  const camera = new T.PerspectiveCamera(49,1,.1,48);
+  const place = (...parts) => box(scene,...parts);
+  place(0,-.18,0,18,.31,25,0x675950);
+  place(0,4.06,0,18,.2,25,0x728196);
+  place(0,2,-11,18,4,.25,0x29405b);
+  place(-9,1.9,0,.3,3.8,25,0x2b3f5b);
+  place(9,1.9,0,.3,3.8,25,0x293e58);
+  for (let x=-8.7;x<9;x+=.62) place(x,-.012,0,.018,.026,25,0x4a4448);
+  for (let x=-7.8;x<=7.8;x+=1.56) {
+    place(x,2.23,-10.83,1.49,2.88,.04,0x4e8fb1,.45);
+    place(x+.73,2.25,-10.78,.036,2.94,.055,0x1f3048);
+  }
+  place(0,1.23,-10.75,17.12,.07,.12,0x314c64);
+  place(0,3.08,-10.75,17.12,.07,.12,0x314c64);
+  for (const z of [-8.4,-4.2,0,4.2]) {
+    for (const side of [-1,1]) {
+      place(side*8.72,2.33,z,.13,2.92,3.94,0x3f82ac,.37);
+      place(side*7.74,1.96,z-.7,.55,3.92,.69,0xb87443,.12);
+      place(side*2.8,3.93,z,1.76,.07,.51,0xd5f2ff,1.28);
+      place(side*5.05,3.94,z+.6,1.22,.07,.30,0xbae9ff,.75);
+    }
+  }
+  for (const sign of [-1,1]) {
+    for (const z of [-7.6,-3.55,.5,4.55]) {
+      const x=sign*4.33;
+      place(x,1.02,z,3.55,.14,1.26,0xbb996f);
+      for (const leg of [-1,1]) place(x+leg*1.48,.49,z,.075,.99,.96,0x354159);
+      for (const station of [-1,1]) {
+        const desk=x+station*.76;
+        place(desk,1.12,z+.12,.51,.026,.18,0x17253b);
+        place(desk,1.29,z-.26,.11,.33,.07,0x1a283d);
+        place(desk,1.60,z-.27,.92,.53,.14,0x1b2c46);
+        place(desk,1.60,z-.19,.81,.43,.025,0x447a9d,.34);
+        place(desk-.19,1.68,z-.17,.33,.017,.008,0x8edee9,.62);
+        place(desk,.62,z+.92,.49,.12,.49,0x1e3049);
+        place(desk,.85,z+1.18,.49,.57,.10,0x293d58);
+        place(desk,.28,z+.92,.10,.54,.10,0x283444);
+      }
+    }
+  }
+  plant(scene,-1.9,1.95,1.14);
+  plant(scene,2.15,-5.65,1.25);
+  const key = new T.DirectionalLight(0xd4e9ff,1.85);
+  key.position.set(1,4,6);
+  const accent = new T.PointLight(0xffc786,23,15,2);
+  accent.position.set(-4,3.25,-3.35);
+  scene.add(key,accent,new T.HemisphereLight(0x9fc6ef,0x4b3f4e,1.4));
+
+  return {
+    render(renderer, aspect, x, y) {
+      camera.aspect = aspect;
+      camera.updateProjectionMatrix();
+      camera.position.set(x*.73,2.7+y*.27,8.25);
+      camera.lookAt(-x*.22,1.38,-5.2);
+      renderer.render(scene,camera);
+    },
+  };
+}
+
+export function makeCoast() {
+  const coast = new T.Group();
+  const shore = new T.ShaderMaterial({
+    toneMapped:false,
+    vertexShader:`
+      varying vec2 ground;
+      void main() {
+        ground = (modelMatrix * vec4(position,1.0)).xz;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0);
+      }
+    `,
+    fragmentShader:`
+      varying vec2 ground;
+      void main() {
+        float line = -7.2 + sin(ground.x*.15)*1.45 + max(0.0,ground.x-9.0)*.48;
+        float d = line-ground.y;
+        float offshore = smoothstep(0.0,38.0,d);
+        vec3 sand = vec3(.73,.56,.35) + sin(ground.x*.9+ground.y*.44)*.018;
+        vec3 water = mix(vec3(.035,.51,.51),vec3(.018,.25,.46),offshore);
+        float ripples = smoothstep(.81,.995,sin(ground.y*1.15+sin(ground.x*.35)*.82));
+        water += vec3(.15,.23,.21)*ripples*(.34+.36*sin(ground.x*.18+ground.y*.06));
+        float foam = 1.0-smoothstep(.09,.55,abs(d-.12-sin(ground.x*.64)*.14));
+        float secondWave = (1.0-smoothstep(.03,.15,abs(d-1.31+sin(ground.x*.6)*.28)))*.38;
+        vec3 color = mix(sand,water,smoothstep(-.36,.19,d));
+        color = mix(color,vec3(.79,.94,.90),max(foam*.85,secondWave));
+        gl_FragColor=vec4(color,1.0);
+        #include <colorspace_fragment>
+      }
+    `,
+  });
+  const surface = new T.Mesh(new T.PlaneGeometry(240,240),shore);
+  surface.rotation.x=-Math.PI/2;
+  surface.position.y=-1.02;
+  coast.add(surface);
+
+  const rock = new T.IcosahedronGeometry(1,1);
+  for (const [x,z,w,h,depth] of [[-43,-48,13,4,6],[-31,-52,9,5.5,5],[-23,-52,8,3.7,5],[-2,-72,12,4,6.5],[12,-66,9.5,5.5,5.4],[20,-66,8,4.5,6],[32,-62,13,4,8]]) {
+    const island = new T.Mesh(rock,material(0x2d7683,.12));
+    island.position.set(x,-1,z);
+    island.scale.set(w,h,depth);
+    coast.add(island);
+  }
+  const trunk = new T.CylinderGeometry(.075,.16,1,8);
+  const frond = new T.SphereGeometry(1,10,5);
+  for (const [x,z,h] of [[-12.5,2.2,4.3],[-14,4.5,3.1],[11.5,3.3,4.2],[14,4.9,3.4],[-16,-1.2,3.8]]) {
+    const pole = new T.Mesh(trunk,material(0x775447));
+    pole.position.set(x,-1+h/2,z);
+    pole.rotation.z=.13;
+    pole.scale.y=h;
+    coast.add(pole);
+    const cx=x-Math.sin(.13)*h/2, cy=h-1;
+    for (let i=0;i<7;i++) {
+      const angle=i*Math.PI*2/7;
+      const palm = new T.Mesh(frond,material(i%2 ? 0x258277 : 0x3c9e7c));
+      palm.position.set(cx+Math.cos(angle)*.72,cy-.11,z+Math.sin(angle)*.72);
+      palm.scale.set(1.09,.14,.24);
+      palm.rotation.set(0,-angle,-.18);
+      coast.add(palm);
+    }
+  }
+  return coast;
+}
