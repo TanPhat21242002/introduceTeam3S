@@ -1,5 +1,6 @@
 import { T, floorPoint, makeTower, makeOffice } from './model.js';
 import { team } from './team.js';
+import { makeDungeon } from './dungeon.js';
 
 const $ = (selector) => document.querySelector(selector);
 const icons = {
@@ -28,6 +29,7 @@ const fallbackImage = $('#fallback-image');
 const fallbackMarkers = $('#fallback-markers');
 const profile = $('#profile');
 const character = $('#character');
+const characterLook = $('#character-look');
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const floorButtons = [...document.querySelectorAll('[data-view]')];
 const mapUrl = 'https://cyberreal.vn/van-phong-cho-thue/tran-nao';
@@ -42,6 +44,11 @@ let width = 1, height = 1;
 let lastTrigger;
 let characterCamera;
 let characterFlight;
+let dungeon;
+let dungeonFrame;
+let dungeonStart;
+let dungeonDrag;
+const look = {x:0,y:0,targetX:0,targetY:0};
 
 const camera = new T.PerspectiveCamera(36,1,.1,250);
 const scene = new T.Scene();
@@ -68,6 +75,10 @@ function resize() {
 
 function render() {
   if (!renderer) return;
+  if (dungeonStart !== undefined) {
+    dungeon.draw(renderer,camera.aspect,reduceMotion.matches ? 0 : (performance.now()-dungeonStart)/1000,look.x,look.y,0);
+    return;
+  }
   const horizontal = orbit.range*Math.cos(orbit.pitch);
   center.set(orbit.x,orbit.y,orbit.z);
   camera.position.set(orbit.x+horizontal*Math.sin(orbit.angle),orbit.y+orbit.range*Math.sin(orbit.pitch),orbit.z+horizontal*Math.cos(orbit.angle));
@@ -231,6 +242,7 @@ function introduceCharacter(member, trigger) {
     characterFlight = undefined;
     stage.removeAttribute('aria-busy');
     character.hidden = false;
+    startDungeon();
     $('#character-name').focus({preventScroll:true});
   };
   if (reduceMotion.matches) {
@@ -271,6 +283,7 @@ function closeCharacter(restoreFocus = true) {
   cancelAnimationFrame(characterFlight);
   characterFlight = undefined;
   character.hidden = true;
+  stopDungeon();
   stage.classList.remove('character-active');
   stage.removeAttribute('aria-busy');
   markers.inert = false;
@@ -283,6 +296,76 @@ function closeCharacter(restoreFocus = true) {
   render();
   if (restoreFocus) lastTrigger?.focus({preventScroll:true});
 }
+
+function showDungeonFrame(now) {
+  const elapsed = (now-dungeonStart)/1000;
+  const motionOn = !reduceMotion.matches;
+  look.x += (look.targetX-look.x)*.11;
+  look.y += (look.targetY-look.y)*.11;
+  character.style.setProperty('--look-x',`${look.x}`);
+  character.style.setProperty('--look-y',`${look.y}`);
+  if (renderer) {
+    const entry = motionOn ? Math.max(0,1-elapsed/1.15)**3 : 0;
+    const drift = motionOn ? Math.sin(elapsed*.87)*.12 : 0;
+    dungeon.draw(renderer,camera.aspect,motionOn ? elapsed : 0,look.x+drift,look.y,entry);
+  }
+  if (motionOn) dungeonFrame = requestAnimationFrame(showDungeonFrame);
+}
+
+function startDungeon() {
+  if (renderer) dungeon ??= makeDungeon();
+  stage.classList.add('dungeon-ready');
+  stage.classList.toggle('dungeon-webgl',Boolean(renderer));
+  viewport.style.visibility = renderer ? '' : 'hidden';
+  dungeonStart = performance.now();
+  if (reduceMotion.matches) {
+    showDungeonFrame(dungeonStart);
+  } else {
+    dungeonFrame = requestAnimationFrame(showDungeonFrame);
+  }
+}
+
+function stopDungeon() {
+  cancelAnimationFrame(dungeonFrame);
+  dungeonStart = undefined;
+  dungeonDrag = undefined;
+  Object.assign(look,{x:0,y:0,targetX:0,targetY:0});
+  character.style.removeProperty('--look-x');
+  character.style.removeProperty('--look-y');
+  stage.classList.remove('dungeon-ready','dungeon-webgl');
+  viewport.style.visibility = fallback.hidden ? '' : 'hidden';
+}
+
+function setLook(x,y) {
+  if (reduceMotion.matches) return;
+  look.targetX = T.MathUtils.clamp(x,-1,1);
+  look.targetY = T.MathUtils.clamp(y,-1,1);
+}
+
+character.addEventListener('pointermove',event=>{
+  if (event.pointerType==='mouse') {
+    const bounds=character.getBoundingClientRect();
+    setLook((event.clientX-bounds.left)/bounds.width*2-1,(event.clientY-bounds.top)/bounds.height*2-1);
+  } else if (dungeonDrag?.id===event.pointerId) {
+    setLook((event.clientX-dungeonDrag.x)/100,(event.clientY-dungeonDrag.y)/125);
+  }
+});
+characterLook.addEventListener('pointerdown',event=>{
+  if (event.pointerType==='mouse') return;
+  dungeonDrag={id:event.pointerId,x:event.clientX,y:event.clientY};
+  characterLook.setPointerCapture(event.pointerId);
+});
+for (const event of ['pointerup','pointercancel','lostpointercapture']) {
+  characterLook.addEventListener(event,()=>{ dungeonDrag=undefined;setLook(0,0); });
+}
+character.addEventListener('pointerleave',()=>setLook(0,0));
+characterLook.addEventListener('keydown',event=>{
+  const directions={ArrowLeft:[-.3,0],ArrowRight:[.3,0],ArrowUp:[0,-.3],ArrowDown:[0,.3]};
+  const direction=directions[event.key];
+  if (!direction) return;
+  event.preventDefault();
+  setLook(look.targetX+direction[0],look.targetY+direction[1]);
+});
 
 function zoom(factor) {
   if (motion || plan || !renderer || characterCamera) return;
@@ -355,6 +438,11 @@ function initScene() {
     event.preventDefault();
     renderer=null;
     plan=false;
+    if (dungeonStart !== undefined) {
+      stage.classList.remove('dungeon-webgl');
+      showView(view);
+      return;
+    }
     showView(view);
   });
 }
