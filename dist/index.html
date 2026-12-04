@@ -10,6 +10,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="./style.css">
+  <link rel="stylesheet" href="./character.css">
 </head>
 <body>
   <header class="topbar">
@@ -46,6 +47,19 @@
         <button id="plan" data-icon="plan" aria-label="Xem sơ đồ tầng" title="Xem sơ đồ tầng" aria-pressed="false" hidden></button>
       </div>
       <div class="stage-foot"><span id="tip" data-icon="mouse">Kéo để xoay · Bấm vào tòa nhà để vào</span><span class="stage-source"><a id="reference" href="https://cyberreal.vn/van-phong-cho-thue/tran-nao" target="_blank" rel="noopener noreferrer">Ảnh tham chiếu</a></span></div>
+      <section class="character" id="character" aria-labelledby="character-name" hidden>
+        <div class="character-art">
+          <img src="./assets/character-a01.png" alt="Đồng đội mặc áo hoodie đen, đeo kính và giơ tay chữ V" decoding="async">
+        </div>
+        <div class="character-info">
+          <p class="character-kicker">TẦNG 6 <span></span> GHẾ DEMO A01</p>
+          <h2 id="character-name" tabindex="-1">Đồng đội<br> <em>tầng 6</em></h2>
+          <p class="character-quote">“Sẵn sàng lên đường!”</p>
+          <dl><div><dt>Tuổi</dt><dd>Chờ cập nhật</dd></div><div><dt>Sở thích</dt><dd>Chờ cập nhật</dd></div></dl>
+          <small>Tên và slogan đang dùng nội dung mẫu.</small>
+        </div>
+        <button class="character-back" id="character-back" data-icon="back">Về mặt bằng</button>
+      </section>
       <div class="flash" aria-hidden="true"></div>
     </section>
   </main>

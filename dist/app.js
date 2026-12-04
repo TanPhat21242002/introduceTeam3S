@@ -10,6 +10,7 @@ const icons = {
   reset: 'M4 11a8 8 0 1 1 2 6M4 5v6h6',
   mouse: 'M7 3h10a3 3 0 0 1 3 3v10a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5V6a3 3 0 0 1 3-3Zm5 1v5',
   plan: 'M3 3h18v18H3V3Zm8 0v7H3m13 11v-6h5',
+  back: 'm11 5-7 7 7 7M4 12h16',
 };
 function icon(name) {
   const svg = document.createElementNS('http://www.w3.org/2000/svg','svg');
@@ -26,6 +27,7 @@ const fallback = $('#fallback');
 const fallbackImage = $('#fallback-image');
 const fallbackMarkers = $('#fallback-markers');
 const profile = $('#profile');
+const character = $('#character');
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const floorButtons = [...document.querySelectorAll('[data-view]')];
 const mapUrl = 'https://cyberreal.vn/van-phong-cho-thue/tran-nao';
@@ -38,6 +40,8 @@ let tower;
 let pins = [];
 let width = 1, height = 1;
 let lastTrigger;
+let characterCamera;
+let characterFlight;
 
 const camera = new T.PerspectiveCamera(36,1,.1,250);
 const scene = new T.Scene();
@@ -45,11 +49,11 @@ const ray = new T.Raycaster();
 const center = new T.Vector3();
 const pointer = new T.Vector2();
 const position = new T.Vector3();
-const orbit = { angle: .47, pitch: .29, range: 38, y: 8 };
+const orbit = { angle: .47, pitch: .29, range: 38, x: 0, y: 8, z: 0 };
 
 function defaults(next = view) {
-  if (next === 'tower') return { angle:.47, pitch:.29, range:Math.max(35,25/camera.aspect), y:7.9 };
-  return {angle:.12,pitch:1.11,range:Math.max(next==='3'?45:39,39/camera.aspect),y:0};
+  if (next === 'tower') return { angle:.47, pitch:.29, range:Math.max(35,25/camera.aspect), x:0, y:7.9, z:0 };
+  return {angle:.12,pitch:1.11,range:Math.max(next==='3'?45:39,39/camera.aspect),x:0,y:0,z:0};
 }
 
 function resize() {
@@ -57,7 +61,7 @@ function resize() {
   camera.aspect = width/height;
   camera.updateProjectionMatrix();
   if (renderer) renderer.setSize(width,height,false);
-  Object.assign(orbit,defaults());
+  if (!characterCamera) Object.assign(orbit,defaults());
   if (motion) motion.incoming = defaults(motion.next);
   placeFallbackMarkers();
 }
@@ -65,8 +69,8 @@ function resize() {
 function render() {
   if (!renderer) return;
   const horizontal = orbit.range*Math.cos(orbit.pitch);
-  center.set(0,orbit.y,0);
-  camera.position.set(horizontal*Math.sin(orbit.angle),orbit.y+orbit.range*Math.sin(orbit.pitch),horizontal*Math.cos(orbit.angle));
+  center.set(orbit.x,orbit.y,orbit.z);
+  camera.position.set(orbit.x+horizontal*Math.sin(orbit.angle),orbit.y+orbit.range*Math.sin(orbit.pitch),orbit.z+horizontal*Math.cos(orbit.angle));
   camera.lookAt(center);
   renderer.render(scene,camera);
   pins.forEach(({button,point,offset=0})=>{
@@ -99,13 +103,17 @@ function populatePins() {
     return;
   }
   for (const member of team.filter(person=>person.floor===view)) {
-    const accessible = `${member.seat} · Xem hồ sơ ${member.name}`;
+    const demo = member.floor==='6' && member.seat==='A01';
+    const title = demo ? `${member.seat} · Demo` : member.seat;
+    const accessible = demo ? `${member.seat} · Xem cảnh giới thiệu nhân vật` : `${member.seat} · Xem hồ sơ ${member.name}`;
+    const appearance = demo ? 'demo-seat' : 'seat';
+    const open = trigger => demo ? introduceCharacter(member,trigger) : openMember(member,trigger);
     if (renderer && !plan) {
-      const button = makePin(markers,member.seat,accessible,'seat',trigger=>openMember(member,trigger));
+      const button = makePin(markers,title,accessible,appearance,open);
       pins.push({button,point:floorPoint(view,member.x,member.y,1.08)});
     } else {
       fallbackMarkers.className = 'fallback-positions';
-      const button = makePin(fallbackMarkers,member.seat,accessible,'seat',trigger=>openMember(member,trigger));
+      const button = makePin(fallbackMarkers,title,accessible,appearance,open);
       button.dataset.x=member.x; button.dataset.y=member.y;
     }
   }
@@ -152,13 +160,18 @@ function showView(next) {
 }
 
 function togglePlan() {
-  if (view==='tower' || !renderer || motion) return;
+  if (view==='tower' || !renderer || motion || characterCamera) return;
   plan = !plan;
   showView(view);
 }
 
 function go(next) {
-  if (next===view || motion) return;
+  if (motion) return;
+  if (characterCamera) {
+    closeCharacter(next===view);
+    if (next===view) return;
+  }
+  if (next===view) return;
   if (!renderer || plan || reduceMotion.matches) {
     plan=false; Object.assign(orbit,defaults(next)); showView(next); return;
   }
@@ -167,7 +180,7 @@ function go(next) {
   const targetHeight = next==='3' ? 7.87 : 14.62;
   motion = {
     next, start: performance.now(), duration: fromTower || toTower ? 1270 : 720, original:{...orbit},
-    exit: fromTower ? {angle:orbit.angle-.30,pitch:.19,range:10,y:targetHeight} : {angle:orbit.angle+.43,pitch:.9,range:orbit.range*.82,y:0},
+    exit: fromTower ? {...orbit,angle:orbit.angle-.30,pitch:.19,range:10,y:targetHeight} : {...orbit,angle:orbit.angle+.43,pitch:.9,range:orbit.range*.82,y:0},
     incoming: defaults(next), switched:false,
   };
   markers.style.visibility = 'hidden';
@@ -207,8 +220,72 @@ function openMember(member, trigger) {
   profile.showModal();
 }
 
+function introduceCharacter(member, trigger) {
+  if (characterCamera || motion) return;
+  lastTrigger = trigger;
+  characterCamera = {...orbit};
+  stage.classList.add('character-active');
+  markers.inert = true;
+  fallbackMarkers.inert = true;
+  const reveal = () => {
+    characterFlight = undefined;
+    stage.removeAttribute('aria-busy');
+    character.hidden = false;
+    $('#character-name').focus({preventScroll:true});
+  };
+  if (reduceMotion.matches) {
+    reveal();
+    return;
+  }
+  stage.setAttribute('aria-busy','true');
+  const seat = floorPoint(member.floor,member.x,member.y,.62);
+  const start = performance.now();
+  const closeUp = {...orbit,x:seat.x,y:seat.y,z:seat.z,angle:orbit.angle-.24,pitch:.22,range:2.75};
+  if (plan || !renderer) {
+    const image = fallbackImage.getBoundingClientRect();
+    const pin = trigger.getBoundingClientRect();
+    fallbackImage.style.transformOrigin = `${pin.left+pin.width/2-image.left}px ${pin.top+pin.height/2-image.top}px`;
+  }
+  function fly(now) {
+    const progress = Math.min(1,(now-start)/740);
+    const acceleration = progress ** 2;
+    if (renderer && !plan) {
+      lerpOrbit(characterCamera,closeUp,acceleration);
+      render();
+    } else {
+      fallbackImage.style.transform = `scale(${1+acceleration*1.7})`;
+    }
+    $('.flash').style.opacity = String(Math.max(0,(progress-.73)/.27)*.55);
+    if (progress < 1) characterFlight = requestAnimationFrame(fly);
+    else {
+      $('.flash').animate([{opacity:.55},{opacity:0}],{duration:280});
+      $('.flash').style.opacity = '';
+      reveal();
+    }
+  }
+  characterFlight = requestAnimationFrame(fly);
+}
+
+function closeCharacter(restoreFocus = true) {
+  if (!characterCamera) return;
+  cancelAnimationFrame(characterFlight);
+  characterFlight = undefined;
+  character.hidden = true;
+  stage.classList.remove('character-active');
+  stage.removeAttribute('aria-busy');
+  markers.inert = false;
+  fallbackMarkers.inert = false;
+  fallbackImage.style.transform = '';
+  fallbackImage.style.transformOrigin = '';
+  $('.flash').style.opacity = '';
+  Object.assign(orbit,characterCamera);
+  characterCamera = undefined;
+  render();
+  if (restoreFocus) lastTrigger?.focus({preventScroll:true});
+}
+
 function zoom(factor) {
-  if (motion || plan || !renderer) return;
+  if (motion || plan || !renderer || characterCamera) return;
   const base=defaults().range;
   orbit.range=T.MathUtils.clamp(orbit.range*factor,base*.58,base*1.65);
   render();
@@ -221,6 +298,10 @@ $('#reset').addEventListener('click',()=>{ if (!motion) { Object.assign(orbit,de
 $('#plan').addEventListener('click',togglePlan);
 $('#reference').addEventListener('click',event=>{ if(view!=='tower' && renderer){event.preventDefault();togglePlan();} });
 $('#close-profile').addEventListener('click',()=>profile.close());
+$('#character-back').addEventListener('click',()=>closeCharacter());
+document.addEventListener('keydown',event=>{
+  if (event.key === 'Escape' && characterCamera) closeCharacter();
+});
 profile.addEventListener('close',()=>lastTrigger?.focus());
 profile.addEventListener('click',event=>{ if(event.target===profile){ const r=profile.getBoundingClientRect(); if(event.clientX<r.left||event.clientX>r.right||event.clientY<r.top||event.clientY>r.bottom) profile.close(); } });
 fallbackImage.addEventListener('load',placeFallbackMarkers);
@@ -246,7 +327,7 @@ function initScene() {
   const canvas=renderer.domElement;
   let drag;
   canvas.addEventListener('pointerdown',event=>{
-    if (!event.isPrimary || event.button!==0 || motion) return;
+    if (!event.isPrimary || event.button!==0 || motion || characterCamera) return;
     drag={id:event.pointerId,x:event.clientX,y:event.clientY,angle:orbit.angle,pitch:orbit.pitch,moved:false};
     canvas.setPointerCapture(event.pointerId);
   });
@@ -280,5 +361,7 @@ function initScene() {
 
 initScene();
 resize();
-showView('tower');
+const startView = new URLSearchParams(location.search).get('demo') === 'character' ? '6' : 'tower';
+Object.assign(orbit,defaults(startView));
+showView(startView);
 new ResizeObserver(()=>{ resize(); render(); }).observe(viewport);
