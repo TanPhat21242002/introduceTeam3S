@@ -25,34 +25,23 @@
     </div>
   </header>
   <main class="layout">
-    <aside class="sidebar" aria-label="Khám phá văn phòng">
-      <div class="intro">
-        <p class="eyebrow"><span></span> OFFICE TOUR</p>
-        <h1>XL<br><em>Building</em></h1>
-        <p class="intro-text team-motto">HỢP SẮC THÀNH DANH – HỢP LỰC THÀNH ĐỈNH</p>
-        <p class="address" data-icon="pin">167 Trần Não · TP. Hồ Chí Minh</p>
-      </div>
-      <nav class="floor-nav" aria-label="Chọn điểm đến">
-        <h2>KHÁM PHÁ VĂN PHÒNG</h2>
-        <button class="floor-item active" data-view="tower" aria-pressed="true"><span class="floor-icon" data-icon="building"></span><span class="floor-text"><strong>Tổng quan</strong><small>XL Building</small></span><span class="indicator"></span></button>
-        <button class="floor-item" data-view="6" aria-pressed="false"><span class="floor-icon floor-number">06</span><span class="floor-text"><strong>Tầng 6</strong><small>Văn phòng TGL</small></span><span class="indicator"></span></button>
-        <button class="floor-item" data-view="3" aria-pressed="false"><span class="floor-icon floor-number">03</span><span class="floor-text"><strong>Tầng 3</strong><small>Văn phòng TGL</small></span><span class="indicator"></span></button>
-      </nav>
-      <button class="primary" id="tour" data-icon="layers">Vào tòa nhà</button>
-      <p class="demo"><span></span> BẢN DEMO</p>
-    </aside>
     <section class="stage" aria-label="Mô hình văn phòng tương tác">
       <div id="viewport" class="viewport"></div>
       <div id="fallback" class="fallback" hidden><img id="fallback-image" src="./assets/xl-building.jpg" alt="Mặt tiền XL Building"><div id="fallback-markers"></div></div>
       <div id="markers" class="markers"></div>
-      <div class="stage-head"><span class="view-label"><i></i><span id="view-label">GÓC NHÌN 3D</span></span><div class="view-name" id="view-name">Ngoại cảnh tòa nhà</div></div>
+      <div class="stage-head"><span class="view-label"><i></i><span id="view-label">GÓC NHÌN 3D</span></span><h1 class="view-name" id="view-name">XL Building</h1></div>
+      <nav class="floor-nav" aria-label="Chuyển tầng">
+        <button type="button" class="floor-item active" data-view="tower" aria-pressed="true">Tổng quan</button>
+        <button type="button" class="floor-item" data-view="6" aria-pressed="false">Tầng 6</button>
+        <button type="button" class="floor-item" data-view="3" aria-pressed="false">Tầng 3</button>
+      </nav>
       <div class="toolbar" aria-label="Điều khiển góc nhìn">
         <button id="zoom-in" data-icon="plus" aria-label="Phóng to" title="Phóng to"></button>
         <button id="zoom-out" data-icon="minus" aria-label="Thu nhỏ" title="Thu nhỏ"></button>
         <button id="reset" data-icon="reset" aria-label="Đặt lại góc nhìn" title="Đặt lại góc nhìn"></button>
         <button id="plan" data-icon="plan" aria-label="Xem sơ đồ tầng" title="Xem sơ đồ tầng" aria-pressed="false" hidden></button>
       </div>
-      <div class="stage-foot"><span id="tip" data-icon="mouse">Kéo để xoay · Bấm vào tòa nhà để vào</span><span class="stage-source"><a id="reference" href="https://cyberreal.vn/van-phong-cho-thue/tran-nao" target="_blank" rel="noopener noreferrer">Ảnh tham chiếu</a></span></div>
+      <div class="stage-foot"><span id="tip" data-icon="mouse">Kéo để xoay · Bấm vào tòa nhà để vào</span><span class="stage-source"><a href="https://cyberreal.vn/van-phong-cho-thue/tran-nao" target="_blank" rel="noopener noreferrer">Ảnh tham chiếu</a></span></div>
       <section class="character" id="character" aria-labelledby="character-name" hidden>
         <div class="character-art" id="character-look" aria-label="Điều chỉnh góc nhìn nhân vật bằng phím mũi tên" tabindex="0">
           <img src="./assets/character-a01.png" alt="Đồng đội mặc áo hoodie đen, đeo kính và giơ tay chữ V" decoding="async">
@@ -80,7 +69,7 @@
   </dialog>
   <dialog id="team-flag" aria-labelledby="team-flag-title">
     <header class="flag-header">
-      <div><h2 id="team-flag-title">Lá cờ của team</h2><p>ĐANG HOÀN THIỆN</p></div>
+      <div><h2 id="team-flag-title">Lá cờ của team</h2><p>ĐANG HOÀN THIỆN</p><p class="team-motto">HỢP SẮC THÀNH DANH – HỢP LỰC THÀNH ĐỈNH</p></div>
       <button class="close" id="close-team-flag" aria-label="Đóng bản demo lá cờ" data-icon="close"></button>
     </header>
     <img src="./assets/team-flag-demo.png" alt="Lá cờ mẫu của team SANG – SẮC – SÁNG với ba chú chim cánh cụt cầm đuốc trên bãi biển" loading="lazy" decoding="async">

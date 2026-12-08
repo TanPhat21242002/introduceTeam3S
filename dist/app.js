@@ -3,9 +3,7 @@ import { team } from './team.js';
 
 const $ = (selector) => document.querySelector(selector);
 const icons = {
-  layers: 'M12 3 3 8l9 5 9-5-9-5ZM3 12l9 5 9-5M3 16l9 5 9-5',
   pin: 'M20 10c0 6-8 11-8 11s-8-5-8-11a8 8 0 1 1 16 0ZM12 13a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z',
-  building: 'M4 21h16M6 21V4h12v17M9 8h1m4 0h1M9 12h1m4 0h1m-6 4h1m4 0h1m-3 5v-3',
   plus: 'M12 5v14M5 12h14', minus: 'M5 12h14', close: 'm6 6 12 12M18 6 6 18',
   reset: 'M4 11a8 8 0 1 1 2 6M4 5v6h6',
   mouse: 'M7 3h10a3 3 0 0 1 3 3v10a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5V6a3 3 0 0 1 3-3Zm5 1v5',
@@ -32,7 +30,6 @@ const character = $('#character');
 const characterLook = $('#character-look');
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const floorButtons = [...document.querySelectorAll('[data-view]')];
-const mapUrl = 'https://cyberreal.vn/van-phong-cho-thue/tran-nao';
 const scenes = {};
 let view = 'tower';
 let plan = false;
@@ -59,7 +56,7 @@ const position = new T.Vector3();
 const orbit = { angle: .47, pitch: .29, range: 38, x: 0, y: 8, z: 0 };
 
 function defaults(next = view) {
-  if (next === 'tower') return { angle:.47, pitch:.29, range:Math.max(35,25/camera.aspect), x:0, y:7.9, z:0 };
+  if (next === 'tower') return { angle:.47, pitch:.29, range:Math.max(39,28/camera.aspect), x:0, y:7.9, z:0 };
   return {angle:.12,pitch:1.11,range:Math.max(next==='3'?45:39,39/camera.aspect),x:0,y:0,z:0};
 }
 
@@ -105,11 +102,10 @@ function populatePins() {
   pins = [];
   markers.replaceChildren(); fallbackMarkers.replaceChildren(); fallbackMarkers.className = '';
   if (view === 'tower') {
-    const parent = renderer ? markers : fallbackMarkers;
-    if (!renderer) parent.className = 'floor-hotspots';
+    if (!renderer) return;
     for(const [floor,y] of [['6',14.62],['3',7.87]]) {
-      const button = makePin(parent,`Tầng ${floor}`,`Vào văn phòng tầng ${floor}`,'',()=>go(floor));
-      if (renderer) pins.push({button,point:new T.Vector3(5.4,y,3.5),offset:34});
+      const button = makePin(markers,`Tầng ${floor}`,`Vào văn phòng tầng ${floor}`,'',()=>go(floor));
+      pins.push({button,point:new T.Vector3(5.4,y,3.5),offset:34});
     }
     return;
   }
@@ -159,12 +155,9 @@ function showView(next) {
   if (fallbackImage.getAttribute('src') !== imageSource) fallbackImage.src = imageSource;
   fallbackImage.alt = exterior ? 'Mặt tiền XL Building' : `Sơ đồ văn phòng tầng ${next}`;
   $('#view-label').textContent = plan || !renderer ? (exterior ? 'ẢNH THỰC TẾ' : 'SƠ ĐỒ TẦNG') : 'GÓC NHÌN 3D';
-  $('#view-name').textContent = exterior ? 'Ngoại cảnh tòa nhà' : `Văn phòng · Tầng ${next}`;
-  $('#tour').lastChild.textContent = exterior ? 'Vào tòa nhà' : 'Về tổng quan';
+  $('#view-name').textContent = exterior ? 'XL Building' : `Văn phòng · Tầng ${next}`;
   $('#tip').lastChild.textContent = exterior ? (renderer ? 'Kéo để xoay · Bấm vào tòa nhà để vào' : 'Chọn tầng để vào văn phòng') : (fallback.hidden ? 'Kéo để xoay · Chọn ghế để xem hồ sơ' : 'Chọn ghế để xem hồ sơ');
-  $('#reference').textContent = exterior ? 'Ảnh tham chiếu' : (fallback.hidden ? 'Xem sơ đồ' : 'Xem mô hình 3D');
-  $('#reference').href = exterior ? mapUrl : imageSource;
-  $('#reference').target = exterior || !renderer ? '_blank' : '_self';
+  $('.stage-source').hidden = !exterior;
   $('#plan').hidden = exterior || !renderer;
   $('#plan').setAttribute('aria-pressed',String(plan));
   for (const selector of ['#zoom-in','#zoom-out','#reset']) $(selector).hidden = !fallback.hidden;
@@ -371,11 +364,9 @@ function zoom(factor) {
 }
 
 floorButtons.forEach(button=>button.addEventListener('click',()=>go(button.dataset.view)));
-$('#tour').addEventListener('click',()=>go(view==='tower'?'6':'tower'));
 $('#zoom-in').addEventListener('click',()=>zoom(.86)); $('#zoom-out').addEventListener('click',()=>zoom(1.16));
 $('#reset').addEventListener('click',()=>{ if (!motion) { Object.assign(orbit,defaults());render(); } });
 $('#plan').addEventListener('click',togglePlan);
-$('#reference').addEventListener('click',event=>{ if(view!=='tower' && renderer){event.preventDefault();togglePlan();} });
 $('#close-profile').addEventListener('click',()=>profile.close());
 $('#open-team-flag').addEventListener('click',()=>$('#team-flag').showModal());
 $('#close-team-flag').addEventListener('click',()=>$('#team-flag').close());
