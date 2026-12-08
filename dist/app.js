@@ -1,4 +1,5 @@
-import { T, floorPoint, makeTower, makeOffice, makeCharacterOffice, makeCoast } from './model.js';
+import { T, floorPoint, floorSixSeatPoint, makeTower, makeOffice, makeCharacterOffice, makeCoast } from './model.js';
+import { floorSixTables, tableNumbers } from './floor-six.js';
 import { team } from './team.js';
 
 const $ = (selector) => document.querySelector(selector);
@@ -25,6 +26,9 @@ const markers = $('#markers');
 const fallback = $('#fallback');
 const fallbackImage = $('#fallback-image');
 const fallbackMarkers = $('#fallback-markers');
+const floorSixPlan = $('#floor-six-plan');
+const tablePicker = $('#table-picker');
+const floorSixMembers = new Map(team.filter(member=>member.floor==='6').map(member=>[member.seat,member]));
 const profile = $('#profile');
 const character = $('#character');
 const characterLook = $('#character-look');
@@ -109,18 +113,25 @@ function populatePins() {
     }
     return;
   }
+  if (view==='6') {
+    if (!renderer || plan) return;
+    for (const table of floorSixTables) {
+      const numbers = tableNumbers(table);
+      const button = makePin(markers,numbers,`Chọn ghế bàn ${numbers}`,'table-pin',trigger=>openTable(table,trigger));
+      button.dataset.table = table.id;
+      pins.push({button,point:floorPoint('6',table.x,table.y,.72)});
+    }
+    return;
+  }
   for (const member of team.filter(person=>person.floor===view)) {
-    const demo = member.floor==='6' && member.seat==='A01';
-    const title = demo ? `${member.seat} · Demo` : member.seat;
-    const accessible = demo ? `${member.seat} · Xem cảnh giới thiệu nhân vật` : `${member.seat} · Xem hồ sơ ${member.name}`;
-    const appearance = demo ? 'demo-seat' : 'seat';
-    const open = trigger => demo ? introduceCharacter(member,trigger) : openMember(member,trigger);
+    const accessible = `${member.seat} · Xem hồ sơ ${member.name}`;
+    const open = trigger => openMember(member,trigger);
     if (renderer && !plan) {
-      const button = makePin(markers,title,accessible,appearance,open);
+      const button = makePin(markers,member.seat,accessible,'seat',open);
       pins.push({button,point:floorPoint(view,member.x,member.y,1.08)});
     } else {
       fallbackMarkers.className = 'fallback-positions';
-      const button = makePin(fallbackMarkers,title,accessible,appearance,open);
+      const button = makePin(fallbackMarkers,member.seat,accessible,'seat',open);
       button.dataset.x=member.x; button.dataset.y=member.y;
     }
   }
@@ -128,7 +139,7 @@ function populatePins() {
 }
 
 function placeFallbackMarkers() {
-  if (fallback.hidden || view === 'tower' || !fallbackImage.naturalWidth) return;
+  if (fallback.hidden || view !== '3' || !fallbackImage.naturalWidth) return;
   const frame = fallback.getBoundingClientRect(), image = fallbackImage.getBoundingClientRect();
   const scale = Math.min(image.width/fallbackImage.naturalWidth,image.height/fallbackImage.naturalHeight);
   const w=fallbackImage.naturalWidth*scale, h=fallbackImage.naturalHeight*scale;
@@ -151,12 +162,18 @@ function showView(next) {
   if (grid) grid.visible = !exterior;
   fallback.hidden = Boolean(renderer && !plan);
   viewport.style.visibility = fallback.hidden ? '' : 'hidden';
-  const imageSource = exterior ? './assets/xl-building.jpg' : `./assets/tang-${next}.png`;
-  if (fallbackImage.getAttribute('src') !== imageSource) fallbackImage.src = imageSource;
-  fallbackImage.alt = exterior ? 'Mặt tiền XL Building' : `Sơ đồ văn phòng tầng ${next}`;
+  fallbackImage.hidden = next==='6';
+  floorSixPlan.hidden = next!=='6' || fallback.hidden;
+  fallback.classList.toggle('numbered-plan',!floorSixPlan.hidden);
+  if (!fallbackImage.hidden) {
+    const imageSource = exterior ? './assets/xl-building.jpg' : './assets/tang-3.png';
+    if (fallbackImage.getAttribute('src') !== imageSource) fallbackImage.src = imageSource;
+    fallbackImage.alt = exterior ? 'Mặt tiền XL Building' : 'Sơ đồ văn phòng tầng 3';
+  }
   $('#view-label').textContent = plan || !renderer ? (exterior ? 'ẢNH THỰC TẾ' : 'SƠ ĐỒ TẦNG') : 'GÓC NHÌN 3D';
   $('#view-name').textContent = exterior ? 'XL Building' : `Văn phòng · Tầng ${next}`;
   $('#tip').lastChild.textContent = exterior ? (renderer ? 'Kéo để xoay · Bấm vào tòa nhà để vào' : 'Chọn tầng để vào văn phòng') : (fallback.hidden ? 'Kéo để xoay · Chọn ghế để xem hồ sơ' : 'Chọn ghế để xem hồ sơ');
+  if (next==='6') $('#tip').lastChild.textContent = 'Chọn một bàn, rồi chọn số ghế';
   $('.stage-source').hidden = !exterior;
   $('#plan').hidden = exterior || !renderer;
   $('#plan').setAttribute('aria-pressed',String(plan));
@@ -226,13 +243,69 @@ function openMember(member, trigger) {
   profile.showModal();
 }
 
-function introduceCharacter(member, trigger) {
+function buildFloorSixPlan() {
+  for (const table of floorSixTables) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'plan-table';
+    button.setAttribute('aria-label',`Chọn ghế bàn ${tableNumbers(table)}`);
+    table.seats.forEach(side=>{
+      const row = document.createElement('span');
+      row.textContent = `${side[0]}–${side.at(-1)}`;
+      button.append(row);
+    });
+    button.addEventListener('click',()=>openTable(table,button));
+    $('#floor-six-tables').append(button);
+  }
+}
+
+function openTable(table, trigger) {
+  if (motion || characterCamera || tablePicker.open) return;
+  $('#table-picker-title').textContent = `Bàn ghế ${tableNumbers(table)}`;
+  const status = $('#table-seat-status');
+  status.textContent = 'Ghế màu xanh có hồ sơ mẫu.';
+  const layout = $('#table-seats');
+  layout.replaceChildren();
+  layout.style.setProperty('--seat-columns',table.seats[0].length);
+  table.seats.forEach((numbers,side)=>{
+    const label = document.createElement('p');
+    label.className = 'seat-side';
+    label.textContent = side===0 ? 'Hàng trên sơ đồ' : 'Hàng dưới sơ đồ';
+    const row = document.createElement('div');
+    row.className = 'seat-row';
+    numbers.forEach((number,column)=>{
+      const member = floorSixMembers.get(number);
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = number;
+      button.setAttribute('aria-label',`Ghế ${number}${member ? `: ${member.name ?? 'Giới thiệu mẫu'}` : ''}`);
+      button.classList.toggle('has-profile',Boolean(member));
+      button.addEventListener('click',()=>{
+        if (!member) {
+          layout.querySelector('.seat-selected')?.classList.remove('seat-selected');
+          button.classList.add('seat-selected');
+          status.textContent = `Ghế ${number} chưa có hồ sơ.`;
+          return;
+        }
+        tablePicker.close();
+        if (member.demo) introduceCharacter(member,trigger,floorSixSeatPoint(table,side,column));
+        else openMember(member,trigger);
+      });
+      row.append(button);
+    });
+    layout.append(label,row);
+  });
+  tablePicker.showModal();
+}
+
+function introduceCharacter(member, trigger, seat) {
   if (characterCamera || motion) return;
   lastTrigger = trigger;
   characterCamera = {...orbit};
   stage.classList.add('character-active');
   markers.inert = true;
   fallbackMarkers.inert = true;
+  floorSixPlan.inert = true;
   const reveal = () => {
     characterFlight = undefined;
     stage.removeAttribute('aria-busy');
@@ -240,18 +313,18 @@ function introduceCharacter(member, trigger) {
     startCharacterMotion();
     $('#character-name').focus({preventScroll:true});
   };
+  $('#character-seat').textContent = `SANG – SẮC – SÁNG · GHẾ ${member.seat}`;
   if (reduceMotion.matches) {
     reveal();
     return;
   }
   stage.setAttribute('aria-busy','true');
-  const seat = floorPoint(member.floor,member.x,member.y,.62);
   const start = performance.now();
   const closeUp = {...orbit,x:seat.x,y:seat.y,z:seat.z,angle:orbit.angle-.24,pitch:.22,range:2.75};
   if (plan || !renderer) {
-    const image = fallbackImage.getBoundingClientRect();
+    const image = floorSixPlan.getBoundingClientRect();
     const pin = trigger.getBoundingClientRect();
-    fallbackImage.style.transformOrigin = `${pin.left+pin.width/2-image.left}px ${pin.top+pin.height/2-image.top}px`;
+    floorSixPlan.style.transformOrigin = `${pin.left+pin.width/2-image.left}px ${pin.top+pin.height/2-image.top}px`;
   }
   function fly(now) {
     const progress = Math.min(1,(now-start)/740);
@@ -260,7 +333,7 @@ function introduceCharacter(member, trigger) {
       lerpOrbit(characterCamera,closeUp,acceleration);
       render();
     } else {
-      fallbackImage.style.transform = `scale(${1+acceleration*1.7})`;
+      floorSixPlan.style.transform = `scale(${1+acceleration*1.7})`;
     }
     $('.flash').style.opacity = String(Math.max(0,(progress-.73)/.27)*.55);
     if (progress < 1) characterFlight = requestAnimationFrame(fly);
@@ -283,8 +356,9 @@ function closeCharacter(restoreFocus = true) {
   stage.removeAttribute('aria-busy');
   markers.inert = false;
   fallbackMarkers.inert = false;
-  fallbackImage.style.transform = '';
-  fallbackImage.style.transformOrigin = '';
+  floorSixPlan.inert = false;
+  floorSixPlan.style.transform = '';
+  floorSixPlan.style.transformOrigin = '';
   $('.flash').style.opacity = '';
   Object.assign(orbit,characterCamera);
   characterCamera = undefined;
@@ -368,6 +442,7 @@ $('#zoom-in').addEventListener('click',()=>zoom(.86)); $('#zoom-out').addEventLi
 $('#reset').addEventListener('click',()=>{ if (!motion) { Object.assign(orbit,defaults());render(); } });
 $('#plan').addEventListener('click',togglePlan);
 $('#close-profile').addEventListener('click',()=>profile.close());
+$('#close-table-picker').addEventListener('click',()=>tablePicker.close());
 $('#open-team-flag').addEventListener('click',()=>$('#team-flag').showModal());
 $('#close-team-flag').addEventListener('click',()=>$('#team-flag').close());
 $('#character-back').addEventListener('click',()=>closeCharacter());
@@ -392,6 +467,7 @@ function initScene() {
   tower=building.tower;
   building.group.add(makeCoast());
   Object.assign(scenes,{tower:building.group,'6':makeOffice('6'),'3':makeOffice('3')});
+  const tableSurfaces = scenes['6'].children.filter(mesh=>mesh.userData.table);
   scene.add(...Object.values(scenes));
   grid=new T.GridHelper(130,65,0x45728e,0x335068);
   grid.position.y=-1.05;
@@ -413,12 +489,20 @@ function initScene() {
   });
   canvas.addEventListener('pointerup',event=>{
     if (!drag || drag.id!==event.pointerId) return;
-    if (!drag.moved && view==='tower' && !motion) {
+    if (!drag.moved && !motion && (view==='tower' || view==='6')) {
       const r=canvas.getBoundingClientRect();
       pointer.set((event.clientX-r.left)/r.width*2-1,1-(event.clientY-r.top)/r.height*2);
       ray.setFromCamera(pointer,camera);
-      const hits=ray.intersectObject(tower,true);
-      if(hits.length) go(Math.abs(hits[0].point.y-7.87)<1.07?'3':'6');
+      if (view==='tower') {
+        const [hit] = ray.intersectObject(tower,true);
+        if (hit) go(Math.abs(hit.point.y-7.87)<1.07?'3':'6');
+      } else {
+        const [hit] = ray.intersectObjects(tableSurfaces,false);
+        if (hit) {
+          const table = hit.object.userData.table;
+          openTable(table,markers.querySelector(`[data-table="${table.id}"]`));
+        }
+      }
     }
     drag=null;
   });
@@ -433,6 +517,7 @@ function initScene() {
   });
 }
 
+buildFloorSixPlan();
 initScene();
 resize();
 const startView = new URLSearchParams(location.search).get('demo') === 'character' ? '6' : 'tower';

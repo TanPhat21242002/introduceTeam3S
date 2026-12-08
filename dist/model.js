@@ -1,4 +1,5 @@
 import * as T from './assets/three.module.js';
+import { floorSixTables } from './floor-six.js';
 
 export { T };
 const materials = new Map();
@@ -105,6 +106,15 @@ export function floorPoint(floor, x, y, height=0) {
   return new T.Vector3((x/100-.5)*floorWidth,height,(y/100-.5)*depth[floor]);
 }
 
+const chairOffset = .86;
+
+export function floorSixSeatPoint(table, side, column) {
+  const point = floorPoint('6',table.x,table.y,.62);
+  point.x += table.width*((column+.5)/table.seats[side].length-.5);
+  point.z += (side === 0 ? -1 : 1)*chairOffset;
+  return point;
+}
+
 export function makeOffice(floor) {
   const group = new T.Group();
   const at = (x,y) => floorPoint(floor,x,y);
@@ -122,15 +132,16 @@ export function makeOffice(floor) {
   slab.rotation.x=-Math.PI/2; slab.position.y=-.32; group.add(slab);
   polygon.forEach(([x,y],i)=>{const [x2,y2]=polygon[(i+1)%polygon.length];wall(x,y,x2,y2,.48,0x79a2b0);});
   const desk = (x,y,w,places) => {
-    item(x,y,.55,w,.15,1.02,0xd2a974);
+    const top = item(x,y,.55,w,.15,1.02,0xd2a974);
     item(x,y,.23,w*.92,.46,.36,0x405562);
     for(let i=0;i<places;i++) for(const side of [-1,1]) {
       const p=at(x,y);
       const cx=p.x+w*((i+.5)/places-.5);
-      box(group,cx,.24,p.z+side*.86,.31,.44,.29,0x1a3244);
+      box(group,cx,.24,p.z+side*chairOffset,.31,.44,.29,0x1a3244);
       box(group,cx,.62,p.z+side*.25,.27,.035,.26,0x6a8191);
       box(group,cx,.71,p.z+side*.12,.28,.16,.035,0x182d42);
     }
+    return top;
   };
   const roundTable = (x,y) => {
     const p=at(x,y);
@@ -141,8 +152,11 @@ export function makeOffice(floor) {
   const roomLabel=(name,x,y,w=3.4)=>{const p=at(x,y);label(group,name,p.x,.075,p.z,w,.8,true);};
   const greenery=(points)=>points.forEach(([x,y])=>{const p=at(x,y);item(x,y,.12,.45,.24,.45,0x8eb2b9);plant(group,p.x,p.z,.63);});
   if(floor==='6') {
-    for(const y of [24,36,47,59]) { desk(12,y,4.75,5);desk(35,y,4.8,5);desk(66,y,7.0,7); }
-    desk(56,70,2.35,2);desk(76,70,2.35,2);
+    for (const table of floorSixTables) {
+      const top = desk(table.x,table.y,table.width,table.seats[0].length);
+      top.userData.table = table;
+    }
+    desk(48,80,3.1,4);desk(69,80,3.6,4);
     wall(1,11,17,11);wall(20,11,23,11);wall(25,11,46,11);wall(23,1,23,11);wall(46,2,46,11);
     wall(1,85,41,85,.45,0xb97972);wall(41,85,41,99,.45,0xb97972);wall(41,85,48,85);wall(54,85,85,85);wall(91,85,98,85);wall(92,66,92,73,.8);
     roundTable(13,93);roundTable(28,93);roomLabel('SMART ROOM',11,7);roomLabel('SPEED ROOM',34,7);roomLabel('LỄ TÂN',68,92);roomLabel('PANTRY',95,93,1.5);
