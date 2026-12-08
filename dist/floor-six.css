@@ -53,6 +53,11 @@
   pointer-events:auto;
 }
 .model-marker.floor-seat { width:var(--seat-target,16px); height:var(--seat-target,16px); }
+.fallback-positions .floor-seat {
+  width:var(--seat-target,16px);
+  height:var(--seat-target,16px);
+  transform:translate(-50%,-50%);
+}
 #floor-six-seats .floor-seat {
   height:clamp(4px,3.9cqh,16px);
   transform:translate(-50%,-50%);

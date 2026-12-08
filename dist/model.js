@@ -1,5 +1,6 @@
 import * as T from './assets/three.module.js';
 import { floorSixTables, floorSixRoundTables, officeWidth, floorSixDepth, roundTableChairRadius } from './floor-six.js';
+import { floorThreePlanSize, floorThreeTables } from './floor-three.js';
 
 export { T };
 const materials = new Map();
@@ -105,6 +106,10 @@ export function floorPoint(floor, x, y, height=0) {
   return new T.Vector3((x/100-.5)*officeWidth,height,(y/100-.5)*depth[floor]);
 }
 
+export function floorThreePoint({x,y},height=.62) {
+  return floorPoint('3',x/floorThreePlanSize.width*100,y/floorThreePlanSize.height*100,height);
+}
+
 const chairOffset = .86;
 
 export function floorSixSeatPoint(table, side, column) {
@@ -178,11 +183,31 @@ export function makeOffice(floor) {
     item(67,82,.34,1.4,.65,.5,0x8aa5ac);
     greenery([[6,86],[10,86],[14,86],[48,5],[55,86],[82,86]]);
   } else {
-    for(const y of [46,62]) {desk(14,y,3.05,3);desk(32,y,4.3,4);desk(52,y,3.2,3);}
-    desk(39,82,3.25,3);desk(56,82,3.25,3);roundTable(70,72);
+    for (const table of floorThreeTables) {
+      const top=floorThreePoint(table,.55);
+      const w=table.width/floorThreePlanSize.width*officeWidth;
+      const d=table.depth/floorThreePlanSize.height*depth['3'];
+      if (table.shape==='round') {
+        const surface=new T.Mesh(new T.CylinderGeometry(1,1,.14,18),material(0xd2a974));
+        surface.position.copy(top);
+        surface.scale.set(w/2,1,d/2);
+        group.add(surface);
+      } else {
+        box(group,top.x,top.y,top.z,w,.14,d,0xd2a974);
+      }
+      box(group,top.x,.23,top.z,w*.65,.46,d*.46,0x405562);
+      for (const seat of table.seats) {
+        const p=floorThreePoint(seat);
+        box(group,p.x,.24,p.z,.43,.44,.37,0x1a3244);
+        if (table.work) {
+          const side=Math.sign(p.z-top.z);
+          box(group,p.x,.64,top.z+side*.24,.34,.028,.20,0x6a8191);
+          box(group,p.x,.74,top.z+side*.12,.37,.18,.04,0x182d42);
+        }
+      }
+    }
     wall(65,33,99,33);wall(65,33,65,62);wall(65,62,76,62);wall(79,33,79,70);wall(79,70,98,70);
     wall(1,80,16,80);wall(17,80,17,96);
-    item(87,51,.55,1.22,.14,4.7,0xd2a974);item(70,47,.55,1.22,.14,3.2,0xd2a974);
     item(81,23,.53,.6,.16,3.15,0xc29f6e);item(89,23,.53,.6,.16,3.15,0xc29f6e);
     item(40,94,.34,9.0,.65,.54,0xb89663);
     roomLabel('PHÒNG 1',89,64,2.6);roomLabel('PHÒNG 2',71,58,2.4);roomLabel('PHÒNG 3',9,93,1.9);
