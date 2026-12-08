@@ -114,3 +114,61 @@
   .floor-seat,.model-marker.floor-seat { width:12px; height:12px; }
   .floor-seat::before { inset:3px; }
 }
+
+/* Game-style player tag over a seated member (3D view only). */
+.model-marker.floor-seat.avatar { width:calc(26px*var(--tag,1));height:calc(26px*var(--tag,1));border-radius:50%;overflow:visible; }
+.floor-seat.avatar::before { display:none; }
+.avatar-body {
+  position:absolute;
+  inset:0;
+  display:block;
+  transform-origin:50% 110%;
+  animation:avatar-bob 2.6s ease-in-out var(--bob-delay,0s) infinite;
+  transition:scale .2s cubic-bezier(.3,1.6,.5,1);
+}
+.avatar-body img {
+  display:block;
+  width:100%;
+  height:100%;
+  border-radius:50%;
+  object-fit:cover;
+  border:2px solid #ffd77a;
+  background:#0d1626;
+  box-shadow:0 3px 9px #000b,0 0 12px #ffd77a55;
+}
+.avatar-body i {
+  position:absolute;
+  left:50%;
+  top:100%;
+  width:9px;
+  height:9px;
+  background:#ffd77a;
+  border-radius:0 0 2px 0;
+  transform:translate(-50%,-6px) rotate(45deg);
+  z-index:-1;
+}
+.floor-seat.avatar:is(:hover,:focus-visible,.seat-active) { z-index:6; }
+.avatar:is(:hover,:focus-visible,.seat-active) .avatar-body { scale:1.45;animation-play-state:paused; }
+.avatar:is(:hover,:focus-visible,.seat-active) .avatar-body img { border-color:#fff2c4;box-shadow:0 4px 14px #000c,0 0 18px #ffe39b; }
+.floor-seat[data-name]::after { content:attr(data-name); }
+.floor-seat.avatar::after { bottom:calc(100% + 22px); }
+/* Game-style name plate: chamfered corners, gold edge */
+.floor-seat[data-name]::after {
+  padding:5px 12px;
+  border:0;
+  border-radius:0;
+  background:
+    linear-gradient(#ffd77a,#ffd77a) 0 100%/100% 2px no-repeat,
+    linear-gradient(135deg,transparent 6px,#0e1827f2 0) 0 0/51% 100% no-repeat,
+    linear-gradient(225deg,transparent 6px,#0e1827f2 0) 100% 0/51% 100% no-repeat;
+  filter:drop-shadow(0 0 1px #79d9e6) drop-shadow(0 5px 8px #000a);
+  letter-spacing:.02em;
+}
+@keyframes avatar-bob { 0%,100% { translate:0 0; } 50% { translate:0 -4px; } }
+@media (prefers-reduced-motion:reduce) { .avatar-body { animation:none; } }
+
+.viewport.pan-mode canvas { cursor:move; }
+.stage.walking .viewport canvas { cursor:crosshair; }
+
+#music-toggle[aria-pressed="false"] svg { opacity:.5; }
+#music-toggle[aria-pressed="true"] { border-color:var(--cyan); }

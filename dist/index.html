@@ -22,8 +22,8 @@
     </a>
     <span class="top-title">COMPANY TRIP</span>
     <div class="header-actions">
+      <button class="map-link" id="music-toggle" data-icon="music" aria-pressed="false" title="Bật/tắt nhạc nền"><span id="music-label">Nhạc: tắt</span></button>
       <button class="map-link" id="open-team-flag" data-icon="flag">Lá cờ</button>
-      <a class="map-link" href="https://maps.app.goo.gl/2aXL3SBGZLfjyY9j8" target="_blank" rel="noopener noreferrer" data-icon="pin">Bản đồ</a>
     </div>
   </header>
   <main class="layout">
@@ -49,9 +49,11 @@
         <button id="zoom-in" data-icon="plus" aria-label="Phóng to" title="Phóng to"></button>
         <button id="zoom-out" data-icon="minus" aria-label="Thu nhỏ" title="Thu nhỏ"></button>
         <button id="reset" data-icon="reset" aria-label="Đặt lại góc nhìn" title="Đặt lại góc nhìn"></button>
+        <button id="pan" data-icon="pan" aria-label="Bật/tắt chế độ di chuyển khung nhìn" title="Di chuyển khung nhìn (pan): kéo để trượt" aria-pressed="false" hidden></button>
+        <button id="walk" data-icon="eye" aria-label="Bật/tắt đi bộ góc nhìn thứ nhất" title="Đi bộ góc nhìn thứ nhất (W A S D)" aria-pressed="false" hidden></button>
         <button id="plan" data-icon="plan" aria-label="Xem sơ đồ tầng" title="Xem sơ đồ tầng" aria-pressed="false" hidden></button>
       </div>
-      <div class="stage-foot"><span id="tip" data-icon="mouse">Kéo để xoay · Bấm vào tòa nhà để vào</span><span class="stage-source"><a href="https://cyberreal.vn/van-phong-cho-thue/tran-nao" target="_blank" rel="noopener noreferrer">Ảnh tham chiếu</a></span></div>
+      <div class="stage-foot"><span id="tip" data-icon="mouse">Kéo để xoay · Bấm vào tòa nhà để vào</span></div>
       <p class="screen-reader-only" id="seat-status" role="status"></p>
       <section class="character" id="character" aria-labelledby="character-name" hidden>
         <div class="character-art" id="character-look" aria-label="Điều chỉnh góc nhìn nhân vật bằng phím mũi tên" tabindex="0">
@@ -59,7 +61,7 @@
         </div>
         <div class="character-title">
           <p id="character-seat">SANG – SẮC – SÁNG · GHẾ 1</p>
-          <h2 id="character-name" tabindex="-1">Giới thiệu nhân vật</h2>
+          <h2 id="character-name" class="screen-reader-only" tabindex="-1">Giới thiệu nhân vật</h2>
         </div>
         <button class="character-back" id="character-back" data-icon="back">Về mặt bằng</button>
         <div class="character-notes">
@@ -68,6 +70,12 @@
           <section class="character-note note-slogan"><h3>Slogan</h3><p>“Sẵn sàng lên đường!”</p></section>
           <section class="character-note note-bio"><h3>Giới thiệu</h3><p>Thành viên company trip<br><span>Tuổi · Chờ cập nhật</span></p></section>
         </div>
+        <button type="button" class="member-step member-prev" id="member-prev" data-icon="prev" aria-label="Thành viên trước"></button>
+        <button type="button" class="member-step member-next" id="member-next" data-icon="next" aria-label="Thành viên tiếp theo"></button>
+        <nav class="member-tabs" aria-label="Chọn thành viên">
+          <span class="member-count" id="member-count" aria-live="polite"></span>
+          <div class="member-strip" id="member-strip" role="tablist"></div>
+        </nav>
         <div class="character-foot"><small>Bản demo · Nội dung minh họa</small><small class="look-hint">Di chuột hoặc kéo để đổi góc nhìn</small></div>
       </section>
       <div class="flash" aria-hidden="true"></div>

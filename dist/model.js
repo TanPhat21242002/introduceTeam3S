@@ -129,6 +129,133 @@ export function floorSixSeatPoint(table, side, column) {
   return point;
 }
 
+const shirtColors = [0x3f7fd6,0xe0645a,0x4fb27a,0xf0b84a,0x8a6fd1,0x3fc0cc,0xd9769f,0x6f8296,0xe58a3c,0x2f9e8f];
+const hairColors = [0x1b1512,0x2a1c14,0x45301f,0x141b26,0x5f4129];
+const skinColors = [0xf2cba4,0xe6b98d,0xd8a574,0xf6d6b6];
+const pantColors = [0x2d3b4f,0x39495d,0x4a4f5c,0x242f3f];
+const ball = new T.SphereGeometry(1,16,12);
+
+// A small chibi figure sitting on a chair, built from boxes and spheres; it faces +z and stands on y=0.
+// style: 'f' (long hair + bow + skirt), 'm' (spiky hair), anything else (headphones). Chibi proportions, big smiling head.
+export function makeSeatedFigure(seed, style) {
+  let hash = 7;
+  for (const char of String(seed)) hash = (hash*31+char.charCodeAt(0))>>>0;
+  const pick = (list,shift) => list[(hash>>>shift)%list.length];
+  const shirt = pick(shirtColors,0), hair = pick(hairColors,5), skin = pick(skinColors,9), pants = pick(pantColors,13);
+  const figure = new T.Group();
+  const part = (geometry,color,x,y,z,sx,sy,sz,rx=0) => {
+    const mesh = new T.Mesh(geometry,material(color));
+    mesh.position.set(x,y,z); mesh.scale.set(sx,sy,sz); mesh.rotation.x = rx;
+    figure.add(mesh); return mesh;
+  };
+  const arms = [], hands = [];
+  for (const side of [-1,1]) {
+    part(cube,pants,side*.075,.5,.12,.13,.11,.30);          // thigh
+    part(cube,pants,side*.075,.27,.28,.12,.50,.12);         // shin
+    part(cube,0x182130,side*.075,.035,.33,.13,.07,.19);     // shoe
+    arms.push(part(cube,shirt,side*.2,.76,.15,.085,.085,.38,.62));     // arm reaching toward the desk
+    hands.push(part(ball,skin,side*.15,.64,.31,.05,.05,.05));           // hand
+  }
+  part(cube,shirt,0,.74,-.03,.33,.38,.21);                  // torso
+  const headY = 1.15, R = .2;
+  part(ball,skin,0,headY,0,R,R*.95,R);                      // big round head
+  part(ball,hair,0,headY+.05,-.02,R*1.06,R*.88,R*1.06);     // hair cap
+  part(cube,hair,0,headY-.02,-.13,.34,.3,.1);               // back of the hair
+  const kind = (hash>>>21)%3, accent = [0xff6fa5,0xffd54f,0x7cf0c9,0xb28dff,0xff8a65][(hash>>>11)%5];
+  if (style==='f') {
+    part(cube,pants,0,.57,.13,.36,.07,.4);                   // skirt over the lap
+    if (kind===0) {                                          // long hair + bow
+      part(cube,hair,0,.93,-.15,.36,.5,.1);
+      for (const side of [-1,1]) { part(cube,hair,side*.19,.99,-.03,.06,.36,.13); part(ball,accent,side*.09,headY+.2,.02,.065,.05,.05); }
+      part(ball,accent,0,headY+.2,.02,.04,.04,.04);
+    } else if (kind===1) {                                   // ponytail with a scrunchie
+      part(ball,hair,0,headY+.07,-.21,.09,.09,.09);
+      part(cube,hair,0,headY-.12,-.27,.07,.34,.07);
+      part(ball,accent,0,headY+.07,-.21,.055,.055,.055);
+    } else {                                                 // twin buns and a bob
+      for (const side of [-1,1]) { part(ball,hair,side*.14,headY+.19,-.02,.085,.085,.085); part(ball,accent,side*.14,headY+.12,-.02,.04,.04,.04); part(cube,hair,side*.19,headY-.04,-.02,.06,.24,.16); }
+    }
+  } else if (style==='m') {
+    if (kind===0) {                                          // spiky tuft
+      part(ball,hair,0,headY+.2,.0,.075,.11,.075);
+      part(ball,hair,.08,headY+.17,.02,.06,.09,.06);
+      part(ball,hair,-.07,headY+.17,.0,.06,.09,.06);
+    } else if (kind===1) {                                   // baseball cap, brim forward
+      part(ball,accent,0,headY+.1,-.01,.215,.13,.215);
+      part(cube,accent,0,headY+.09,.2,.3,.03,.17);
+    } else {                                                 // big curly puff
+      part(ball,hair,0,headY+.12,-.02,.25,.17,.25);
+      part(ball,hair,.12,headY+.08,.0,.1,.1,.1);
+      part(ball,hair,-.12,headY+.08,.0,.1,.1,.1);
+    }
+  } else {
+    part(cube,0x2b2f3a,0,headY+.19,0,.37,.04,.07);           // headphones band
+    for (const side of [-1,1]) part(cube,0xff7a59,side*.2,headY,0,.07,.13,.12);
+  }
+  if (style && (hash>>>19)&1) {                              // some wear headphones around the neck
+    part(cube,0x2b2f3a,0,.95,.1,.3,.03,.03);
+    for (const side of [-1,1]) part(cube,accent,side*.15,.93,.11,.06,.09,.07);
+  }
+  const glasses = style!=='f' && ((hash>>>17)&1);
+  for (const side of [-1,1]) {
+    if (glasses) {
+      part(cube,0x2a2a33,side*.075,headY-.005,.188,.115,.095,.01);   // frame
+      part(cube,0xcdeeff,side*.075,headY-.005,.194,.09,.07,.01);     // lens
+    }
+    part(ball,0x1a1620,side*.075,headY-.005,.186,.034,.05,.02);      // eye
+    part(ball,0xffffff,side*.075+.01,headY+.015,.2,.011,.011,.008);  // sparkle
+    part(ball,0xff9aa8,side*.125,headY-.07,.148,.04,.024,.012);      // blush
+  }
+  part(cube,0x7a2f3a,0,headY-.09,.178,.075,.016,.01);                // smile
+  figure.userData.rig = {arms,hands,baseHands:hands.map(h=>h.position.y),phase:(hash%628)/100};
+  return figure;
+}
+
+// Sit-and-type loop: hands tap the keys in bursts, with short pauses where the head dips to read.
+export function animateSeatedFigure(figure, time) {
+  const rig = figure.userData.rig;
+  if (!rig) return;
+  const t = time/1000+rig.phase;
+  const burst = Math.max(0,Math.sin(t*.55)*1.4);       // typing now and then
+  const amp = Math.min(1,burst)*.09;
+  rig.arms.forEach((arm,i)=>{ arm.rotation.x = .62+Math.sin(t*13+i*2.2)*amp; });
+  rig.hands.forEach((hand,i)=>{ hand.position.y = rig.baseHands[i]+Math.sin(t*13+i*2.2)*amp*.28; });
+}
+
+// Where the beach visitor stands, and the point her player tag floats at.
+export const beachSpot = new T.Vector3(-6,-1,10.6);
+export const beachFigureScale = 2.1;
+
+// A standing figure holding the team flag up beside her, for the beach.
+export function makeBeachFigure(onFlagLoaded = () => {}) {
+  const figure = new T.Group();
+  const skin = 0xf2cba4, hair = 0x5a3b28, shirt = 0xe9dcc2, pants = 0x3b4a5e;
+  const part = (geometry,color,x,y,z,sx,sy,sz,rx=0,rz=0) => {
+    const mesh = new T.Mesh(geometry,material(color));
+    mesh.position.set(x,y,z); mesh.scale.set(sx,sy,sz); mesh.rotation.set(rx,0,rz);
+    figure.add(mesh); return mesh;
+  };
+  for (const side of [-1,1]) {
+    part(cube,pants,side*.085,.38,0,.14,.76,.15);           // legs
+    part(cube,0xf4f1ea,side*.085,.04,.04,.15,.08,.23);      // shoes
+  }
+  part(cube,shirt,0,1.02,0,.34,.5,.2);                      // torso
+  part(ball,skin,0,1.46,0,.16,.17,.15);                     // head
+  part(ball,hair,0,1.51,-.02,.175,.14,.17);                 // hair
+  part(cube,hair,0,1.34,-.1,.3,.46,.07);                    // long hair
+  for (const side of [-1,1]) part(cube,0x1a1620,side*.06,1.46,.135,.03,.045,.02);
+  part(cube,shirt,-.23,1.08,.03,.085,.4,.085,0,-.18);       // left arm hangs
+  part(cube,shirt,.26,1.3,.03,.085,.42,.085,0,-.52);        // right arm raised with the flag
+  part(ball,skin,.37,1.52,.04,.05,.05,.05);
+  const pole = part(cube,0xd7c6a2,.37,1.3,.04,.03,1.5,.03);
+  pole.position.y = 1.35;
+  const cloth = new T.Mesh(new T.PlaneGeometry(.78,1.04),new T.MeshBasicMaterial({color:0xffffff,side:T.DoubleSide,toneMapped:false}));
+  new T.TextureLoader().load('./assets/team-flag-demo.png',texture=>{ texture.colorSpace = T.SRGBColorSpace; cloth.material.map = texture; cloth.material.needsUpdate = true; onFlagLoaded(); });
+  cloth.position.set(.37+.41,1.62,.04);
+  figure.add(cloth);
+  return figure;
+}
+
 export function makeOffice(floor) {
   const group = new T.Group();
   const at = (x,y) => floorPoint(floor,x,y);

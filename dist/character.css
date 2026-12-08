@@ -151,44 +151,77 @@
   max-width:23%;
   --direction:1;
   --wire:clamp(20px,6cqw,100px);
-  padding-bottom:8px;
-  border-bottom:1px solid #abebf083;
-  background:linear-gradient(0deg,#100b16aa,transparent);
-  text-shadow:0 1px 8px #09060c,0 1px 12px #09060c;
+  --cut:9px;
+  --plate:#0e1827ea;
+  --edge:#79d9e6;
+  --accent:#ffd77a;
+  padding:9px 16px 10px 18px;
+  border:1px solid transparent;
+  /* Chamfered game plate: four corner gradients cut the corners, a cyan layer behind makes the 1px edge. */
+  background:
+    linear-gradient(var(--accent),var(--accent)) 0 var(--cut)/3px calc(100% - var(--cut)*2) no-repeat padding-box,
+    linear-gradient(135deg,transparent calc(var(--cut) - 1px),var(--plate) 0) 0 0/51% 51% no-repeat padding-box,
+    linear-gradient(225deg,transparent calc(var(--cut) - 1px),var(--plate) 0) 100% 0/51% 51% no-repeat padding-box,
+    linear-gradient(315deg,transparent calc(var(--cut) - 1px),var(--plate) 0) 100% 100%/51% 51% no-repeat padding-box,
+    linear-gradient(45deg,transparent calc(var(--cut) - 1px),var(--plate) 0) 0 100%/51% 51% no-repeat padding-box,
+    linear-gradient(135deg,transparent var(--cut),var(--edge) 0) 0 0/51% 51% no-repeat border-box,
+    linear-gradient(225deg,transparent var(--cut),var(--edge) 0) 100% 0/51% 51% no-repeat border-box,
+    linear-gradient(315deg,transparent var(--cut),var(--edge) 0) 100% 100%/51% 51% no-repeat border-box,
+    linear-gradient(45deg,transparent var(--cut),var(--edge) 0) 0 100%/51% 51% no-repeat border-box;
+  filter:drop-shadow(0 6px 10px #0008);
   animation:note-enter 530ms ease-out both;
 }
+.character-note h3 { display:flex;align-items:center;gap:7px; }
+.character-note h3::before { content:'';width:6px;height:6px;background:var(--accent);rotate:45deg;flex:none; }
 .character-note p { margin:0;color:var(--cream);font-size:clamp(13px,2.3cqw,24px);line-height:1.25;font-weight:600; }
 .character-note p span { font-size:12px;color:#dbccdc;font-weight:400; }
 .note-name { top:30%;left:6%;animation-delay:300ms; }
 .note-hobbies { top:57%;left:8%;animation-delay:490ms; }
 .note-slogan { top:30%;right:6%;animation-delay:660ms; }
 .note-bio { top:57%;right:7%;animation-delay:830ms; }
-:is(.note-slogan,.note-bio) { --direction:-1;text-align:right; }
+:is(.note-slogan,.note-bio) { --direction:-1;text-align:right;padding:9px 18px 10px 16px; }
+:is(.note-slogan,.note-bio) h3 { justify-content:flex-end; }
+:is(.note-slogan,.note-bio) {
+  background-position:100% var(--cut),0 0,100% 0,100% 100%,0 100%,0 0,100% 0,100% 100%,0 100%;
+}
+/* Wires: JS sets --wire (run), --drop (fall), --len and --ang so every dot lands on the figure. */
+.character-note { --drop:26px;--len:calc(var(--wire)*1.15);--ang:20deg; }
 .character-note::before {
   content:'';
   position:absolute;
   top:100%;
   left:100%;
-  width:var(--wire);
-  height:26px;
-  transform:scaleX(var(--direction));
-  transform-origin:left top;
-  background:linear-gradient(30deg,transparent 48%,#abebf0a8 50%,transparent 53%) center center/100% 100% no-repeat;
+  width:var(--len);
+  height:2px;
+  border-radius:2px;
+  transform:scaleX(var(--direction)) rotate(var(--ang));
+  transform-origin:0 50%;
+  background:linear-gradient(90deg,#abebf0aa 0,#abebf0cc 38%,#ffffff 50%,#abebf0cc 62%,#abebf0aa 100%) 0 0/260% 100%;
+  filter:drop-shadow(0 0 3px #abebf0cc);
+  animation:wire-draw 620ms cubic-bezier(.2,.8,.2,1) var(--wire-delay,0ms) both, wire-sweep 2.8s linear calc(var(--wire-delay,0ms) + 620ms) infinite;
 }
 :is(.note-slogan,.note-bio)::before { left:0; }
 .character-note::after {
   content:'';
   position:absolute;
-  top:calc(100% + 21px);
-  left:calc(100% + var(--wire) - 3px);
-  width:5px;
-  height:5px;
-  border:1px solid #ffcf99;
-  background:#8a4b44;
+  top:calc(100% + var(--drop) - 4px);
+  left:calc(100% + var(--wire) - 5px);
+  width:9px;
+  height:9px;
+  border:2px solid #e8fdff;
+  background:#5fd9e6;
   border-radius:50%;
-  box-shadow:0 0 9px #e8a275;
+  box-shadow:0 0 9px #abebf0;
+  animation:dot-in 360ms ease-out calc(var(--wire-delay,0ms) + 520ms) both, dot-ping 2.2s ease-out calc(var(--wire-delay,0ms) + 900ms) infinite;
 }
-:is(.note-slogan,.note-bio)::after { left:calc(-1 * var(--wire)); }
+:is(.note-slogan,.note-bio)::after { left:calc(-1 * var(--wire) - 4px); }
+@keyframes wire-draw { from { scale:0 1;opacity:.2; } to { scale:1 1;opacity:1; } }
+@keyframes wire-sweep { from { background-position:130% 0; } to { background-position:-130% 0; } }
+@keyframes dot-in { from { opacity:0;scale:0; } to { opacity:1;scale:1; } }
+@keyframes dot-ping {
+  0% { box-shadow:0 0 0 0 #abebf0b0,0 0 9px #abebf0; }
+  70%,100% { box-shadow:0 0 0 13px #abebf000,0 0 9px #abebf0; }
+}
 @keyframes note-enter {
   from { opacity:0;translate:0 8px; }
   to { opacity:1;translate:0 0; }
@@ -205,7 +238,63 @@
   text-shadow:0 1px 8px #09060c;
 }
 
+
+/* Member navigation: arrows, a strip of faces, and the switch transition. */
+.member-step,.member-tabs {
+  position:absolute;
+  z-index:4;
+  left:24px;
+  bottom:22px;
+  width:clamp(214px,17cqw,268px);
+  flex-direction:column;
+  gap:4px;
+  padding:7px 8px 8px;
+  border:1px solid #abebf026;
+  border-radius:12px;
+  background:#0b1322c4;
+  backdrop-filter:blur(8px);
+}
+.member-count { color:var(--gold);font-size:11px;font-weight:800;letter-spacing:.13em;text-shadow:0 1px 8px #09060c; }
+.member-strip {
+  position:relative;
+  display:grid;
+  grid-template-columns:repeat(auto-fill,40px);
+  justify-content:space-between;
+  gap:6px 4px;
+  max-height:98px;
+  scroll-snap-type:y mandatory;
+  scroll-padding:3px;
+  overflow-y:auto;
+  overflow-x:hidden;
+  padding:3px;
+  scrollbar-width:thin;
+  scrollbar-color:#abebf055 transparent;
+}
+.member-tab {
+  flex:none;
+  width:40px;
+  height:40px;
+  padding:0;
+  overflow:hidden;
+  border:1px solid #abebf040;
+  border-radius:50%;
+  background:#0d1626;
+  scroll-snap-align:start;
+  opacity:.62;
+  transition:opacity .2s,border-color .2s,scale .2s;
+}
+.member-tab img { display:block;width:100%;height:100%;object-fit:cover; }
+.member-tab:hover,.member-tab:focus-visible { opacity:1;border-color:#abebf0aa; }
+.member-tab[aria-selected="true"] { opacity:1;border:2px solid var(--gold);scale:1.12;box-shadow:0 0 12px #abebf066; }
+.has-gallery .character-foot { visibility:hidden; }
+
+/* Character-select style switch: the figure swishes sideways with a little motion blur; text just swaps. */
+
 @container (max-width: 510px) {
+  .member-step { top:calc(43% - 21px);width:42px;height:42px; }
+  .member-prev { left:14px; } .member-next { right:14px; }
+  .member-tabs { left:50%;bottom:20px;width:auto;translate:-50% 0; }
+  .member-strip { display:none; }
   .character-art { width:88%;height:61%;bottom:24%; }
   .character-title { top:72px;max-width:85%; }
   .character-title h2 { font-size:30px; }
@@ -226,5 +315,5 @@
   .character-foot { bottom:24px;font-size:11px; }
 }
 @media (prefers-reduced-motion:reduce) {
-  .character-art img,.character-note { animation:none; }
+  .character-art img,.character-note,.character-note::before,.character-note::after { animation:none; }
 }
