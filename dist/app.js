@@ -61,7 +61,7 @@ const orbit = { angle: .47, pitch: .29, range: 38, x: 0, y: 8, z: 0 };
 
 function defaults(next = view) {
   if (next === 'tower') return { angle:.47, pitch:.29, range:Math.max(39,28/camera.aspect), x:0, y:7.9, z:0 };
-  return {angle:.12,pitch:1.11,range:Math.max(next==='6'?49:45,39/camera.aspect),x:0,y:0,z:0};
+  return {angle:.12,pitch:1.11,range:Math.max(next==='6'?56:45,39/camera.aspect),x:0,y:0,z:0};
 }
 
 function resize() {
@@ -248,7 +248,7 @@ function buildFloorSixPlan() {
     const button = document.createElement('button');
     button.type = 'button';
     button.className = 'plan-table';
-    button.style.gridRow = table.row+1;
+    if (!table.solo) button.style.gridRow = table.row+1;
     button.style.gridColumn = table.column+1;
     button.setAttribute('aria-label',`Chọn ghế bàn ${tableLabel(table)}`);
     if (table.provisional) {
@@ -263,13 +263,14 @@ function buildFloorSixPlan() {
       });
     }
     button.addEventListener('click',()=>openTable(table,button));
-    $('#floor-six-tables').append(button);
+    $(table.solo ? '#floor-six-end-desks' : '#floor-six-tables').append(button);
   }
 }
 
 function openTable(table, trigger) {
   if (motion || characterCamera || tablePicker.open) return;
   $('#table-picker-title').textContent = `Bàn ${tableLabel(table)}`;
+  $('#table-picker-hint').textContent = table.solo ? 'Bàn đơn có một ghế.' : 'Chọn số ghế. Các ghế cùng cột ngồi đối diện nhau.';
   const status = $('#table-seat-status');
   status.textContent = table.provisional ? 'Mã ghế tạm cho bàn bổ sung.' : 'Ghế màu xanh có hồ sơ mẫu.';
   const layout = $('#table-seats');
@@ -301,7 +302,8 @@ function openTable(table, trigger) {
       });
       row.append(button);
     });
-    layout.append(label,row);
+    if (!table.solo) layout.append(label);
+    layout.append(row);
   });
   tablePicker.showModal();
 }

@@ -7,7 +7,7 @@
 }
 .floor-six-plan {
   display:grid;
-  grid-template-rows:auto minmax(0,1fr);
+  grid-template-rows:auto auto minmax(min-content,1fr) auto;
   gap:clamp(3px,1.4vh,12px);
   width:min(100%,720px);
   height:min(100%,520px);
@@ -18,10 +18,31 @@
   border:1px solid #53758c;
   border-radius:12px;
 }
-.plan-rooms,.plan-tables {
+.plan-rooms,.plan-end-desks,.plan-tables {
   display:grid;
   grid-template-columns:4fr 4fr 6fr;
   gap:clamp(5px,1.6vw,18px);
+}
+.plan-end-desks .plan-table {
+  width:clamp(37px,8vw,60px);
+  min-height:27px;
+}
+.plan-end-desks .plan-table:last-child { justify-self:end; }
+.plan-lounge {
+  display:flex;
+  gap:clamp(12px,4vw,35px);
+  align-items:center;
+  width:38%;
+  min-height:26px;
+  margin-top:clamp(14px,3.5vh,34px);
+  padding:3px 8px;
+  border-top:1px solid #557c8c;
+}
+.plan-lounge span {
+  width:clamp(15px,3.5vw,24px);
+  aspect-ratio:1;
+  border-radius:50%;
+  background:#c9aa77;
 }
 .plan-rooms span {
   padding:4px 2px;

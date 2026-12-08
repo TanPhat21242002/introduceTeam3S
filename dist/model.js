@@ -101,7 +101,7 @@ export function makeTower() {
 }
 
 const floorWidth = 23;
-const depth = { '6':24.6, '3':21.6 };
+const depth = { '6':30.0, '3':21.6 };
 export function floorPoint(floor, x, y, height=0) {
   return new T.Vector3((x/100-.5)*floorWidth,height,(y/100-.5)*depth[floor]);
 }
@@ -110,6 +110,10 @@ const chairOffset = .86;
 
 export function floorSixSeatPoint(table, side, column) {
   const point = floorPoint('6',table.x,table.y,.62);
+  if (table.solo) {
+    point.x += table.chairSide * .72;
+    return point;
+  }
   point.x += table.width*((column+.5)/table.seats[side].length-.5);
   point.z += (side === 0 ? -1 : 1)*chairOffset;
   return point;
@@ -153,8 +157,15 @@ export function makeOffice(floor) {
   const greenery=(points)=>points.forEach(([x,y])=>{const p=at(x,y);item(x,y,.12,.45,.24,.45,0x8eb2b9);plant(group,p.x,p.z,.63);});
   if(floor==='6') {
     for (const table of floorSixTables) {
-      const top = desk(table.x,table.y,table.width,table.seats[0].length);
+      const top = table.solo ? item(table.x,table.y,.55,.67,.15,1.44,0xd2a974)
+                             : desk(table.x,table.y,table.width,table.seats[0].length);
       top.userData.table = table;
+      if (table.solo) {
+        const chair = floorSixSeatPoint(table,0,0);
+        item(table.x,table.y,.23,.42,.46,1.12,0x405562);
+        box(group,chair.x,.24,chair.z,.30,.44,.37,0x1a3244);
+        box(group,chair.x+table.chairSide*.11,.51,chair.z,.08,.28,.36,0x24394c);
+      }
     }
     wall(1,11,17,11);wall(20,11,23,11);wall(25,11,46,11);wall(23,1,23,11);wall(46,2,46,11);
     wall(1,85,41,85,.45,0xb97972);wall(41,85,41,99,.45,0xb97972);wall(41,85,48,85);wall(54,85,85,85);wall(91,85,98,85);wall(92,66,92,73,.8);
