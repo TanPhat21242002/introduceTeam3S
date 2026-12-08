@@ -101,7 +101,7 @@ export function makeTower() {
 }
 
 const floorWidth = 23;
-const depth = { '6':16.2, '3':21.6 };
+const depth = { '6':24.6, '3':21.6 };
 export function floorPoint(floor, x, y, height=0) {
   return new T.Vector3((x/100-.5)*floorWidth,height,(y/100-.5)*depth[floor]);
 }
@@ -156,12 +156,11 @@ export function makeOffice(floor) {
       const top = desk(table.x,table.y,table.width,table.seats[0].length);
       top.userData.table = table;
     }
-    desk(48,80,3.1,4);desk(69,80,3.6,4);
     wall(1,11,17,11);wall(20,11,23,11);wall(25,11,46,11);wall(23,1,23,11);wall(46,2,46,11);
     wall(1,85,41,85,.45,0xb97972);wall(41,85,41,99,.45,0xb97972);wall(41,85,48,85);wall(54,85,85,85);wall(91,85,98,85);wall(92,66,92,73,.8);
     roundTable(13,93);roundTable(28,93);roomLabel('SMART ROOM',11,7);roomLabel('SPEED ROOM',34,7);roomLabel('LỄ TÂN',68,92);roomLabel('PANTRY',95,93,1.5);
     item(67,82,.34,1.4,.65,.5,0x8aa5ac);
-    greenery([[6,72],[10,72],[14,72],[48,5],[55,86],[82,86]]);
+    greenery([[6,86],[10,86],[14,86],[48,5],[55,86],[82,86]]);
   } else {
     for(const y of [46,62]) {desk(14,y,3.05,3);desk(32,y,4.3,4);desk(52,y,3.2,3);}
     desk(39,82,3.25,3);desk(56,82,3.25,3);roundTable(70,72);

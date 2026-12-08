@@ -1,5 +1,5 @@
 import { T, floorPoint, floorSixSeatPoint, makeTower, makeOffice, makeCharacterOffice, makeCoast } from './model.js';
-import { floorSixTables, tableNumbers } from './floor-six.js';
+import { floorSixTables, tableLabel } from './floor-six.js';
 import { team } from './team.js';
 
 const $ = (selector) => document.querySelector(selector);
@@ -61,7 +61,7 @@ const orbit = { angle: .47, pitch: .29, range: 38, x: 0, y: 8, z: 0 };
 
 function defaults(next = view) {
   if (next === 'tower') return { angle:.47, pitch:.29, range:Math.max(39,28/camera.aspect), x:0, y:7.9, z:0 };
-  return {angle:.12,pitch:1.11,range:Math.max(next==='3'?45:39,39/camera.aspect),x:0,y:0,z:0};
+  return {angle:.12,pitch:1.11,range:Math.max(next==='6'?49:45,39/camera.aspect),x:0,y:0,z:0};
 }
 
 function resize() {
@@ -116,8 +116,8 @@ function populatePins() {
   if (view==='6') {
     if (!renderer || plan) return;
     for (const table of floorSixTables) {
-      const numbers = tableNumbers(table);
-      const button = makePin(markers,numbers,`Chọn ghế bàn ${numbers}`,'table-pin',trigger=>openTable(table,trigger));
+      const label = tableLabel(table);
+      const button = makePin(markers,label,`Chọn ghế bàn ${label}`,'table-pin',trigger=>openTable(table,trigger));
       button.dataset.table = table.id;
       pins.push({button,point:floorPoint('6',table.x,table.y,.72)});
     }
@@ -248,12 +248,20 @@ function buildFloorSixPlan() {
     const button = document.createElement('button');
     button.type = 'button';
     button.className = 'plan-table';
-    button.setAttribute('aria-label',`Chọn ghế bàn ${tableNumbers(table)}`);
-    table.seats.forEach(side=>{
-      const row = document.createElement('span');
-      row.textContent = `${side[0]}–${side.at(-1)}`;
-      button.append(row);
-    });
+    button.style.gridRow = table.row+1;
+    button.style.gridColumn = table.column+1;
+    button.setAttribute('aria-label',`Chọn ghế bàn ${tableLabel(table)}`);
+    if (table.provisional) {
+      const label = document.createElement('span');
+      label.textContent = tableLabel(table);
+      button.append(label);
+    } else {
+      table.seats.forEach(side=>{
+        const row = document.createElement('span');
+        row.textContent = `${side[0]}–${side.at(-1)}`;
+        button.append(row);
+      });
+    }
     button.addEventListener('click',()=>openTable(table,button));
     $('#floor-six-tables').append(button);
   }
@@ -261,9 +269,9 @@ function buildFloorSixPlan() {
 
 function openTable(table, trigger) {
   if (motion || characterCamera || tablePicker.open) return;
-  $('#table-picker-title').textContent = `Bàn ghế ${tableNumbers(table)}`;
+  $('#table-picker-title').textContent = `Bàn ${tableLabel(table)}`;
   const status = $('#table-seat-status');
-  status.textContent = 'Ghế màu xanh có hồ sơ mẫu.';
+  status.textContent = table.provisional ? 'Mã ghế tạm cho bàn bổ sung.' : 'Ghế màu xanh có hồ sơ mẫu.';
   const layout = $('#table-seats');
   layout.replaceChildren();
   layout.style.setProperty('--seat-columns',table.seats[0].length);
