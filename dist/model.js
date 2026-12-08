@@ -1,5 +1,5 @@
 import * as T from './assets/three.module.js';
-import { floorSixTables } from './floor-six.js';
+import { floorSixTables, officeWidth } from './floor-six.js';
 
 export { T };
 const materials = new Map();
@@ -100,10 +100,9 @@ export function makeTower() {
   return { group, tower };
 }
 
-const floorWidth = 23;
 const depth = { '6':30.0, '3':21.6 };
 export function floorPoint(floor, x, y, height=0) {
-  return new T.Vector3((x/100-.5)*floorWidth,height,(y/100-.5)*depth[floor]);
+  return new T.Vector3((x/100-.5)*officeWidth,height,(y/100-.5)*depth[floor]);
 }
 
 const chairOffset = .86;

@@ -248,7 +248,10 @@ function buildFloorSixPlan() {
     const button = document.createElement('button');
     button.type = 'button';
     button.className = 'plan-table';
-    if (!table.solo) button.style.gridRow = table.row+1;
+    if (!table.solo) {
+      button.style.gridRow = table.row+1;
+      button.style.width = `${table.widthFraction*100}%`;
+    }
     button.style.gridColumn = table.column+1;
     button.setAttribute('aria-label',`Chọn ghế bàn ${tableLabel(table)}`);
     if (table.provisional) {
