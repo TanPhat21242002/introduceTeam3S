@@ -1,5 +1,5 @@
 import { T, floorPoint, floorSixSeatPoint, makeTower, makeOffice, makeCharacterOffice, makeCoast } from './model.js';
-import { floorSixTables, tableLabel } from './floor-six.js';
+import { floorSixTables, officeWidth, floorSixDepth } from './floor-six.js';
 import { team } from './team.js';
 
 const $ = (selector) => document.querySelector(selector);
@@ -27,8 +27,10 @@ const fallback = $('#fallback');
 const fallbackImage = $('#fallback-image');
 const fallbackMarkers = $('#fallback-markers');
 const floorSixPlan = $('#floor-six-plan');
-const tablePicker = $('#table-picker');
 const floorSixMembers = new Map(team.filter(member=>member.floor==='6').map(member=>[member.seat,member]));
+const numberedSeats = floorSixTables.flatMap(table=>table.seats.flatMap((row,side)=>
+  row.map((number,column)=>({number,point:floorSixSeatPoint(table,side,column)}))
+));
 const profile = $('#profile');
 const character = $('#character');
 const characterLook = $('#character-look');
@@ -44,6 +46,7 @@ let grid;
 let pins = [];
 let width = 1, height = 1;
 let lastTrigger;
+let selectedSeat;
 let characterCamera;
 let characterFlight;
 let characterFrame;
@@ -61,7 +64,8 @@ const orbit = { angle: .47, pitch: .29, range: 38, x: 0, y: 8, z: 0 };
 
 function defaults(next = view) {
   if (next === 'tower') return { angle:.47, pitch:.29, range:Math.max(39,28/camera.aspect), x:0, y:7.9, z:0 };
-  return {angle:.12,pitch:1.11,range:Math.max(next==='6'?56:45,39/camera.aspect),x:0,y:0,z:0};
+  const range = next==='6' ? Math.max(56,43/camera.aspect) : Math.max(45,39/camera.aspect);
+  return {angle:.12,pitch:1.11,range,x:0,y:0,z:0};
 }
 
 function resize() {
@@ -85,12 +89,25 @@ function render() {
   camera.position.set(orbit.x+horizontal*Math.sin(orbit.angle),orbit.y+orbit.range*Math.sin(orbit.pitch),orbit.z+horizontal*Math.cos(orbit.angle));
   camera.lookAt(center);
   renderer.render(scene,camera);
-  pins.forEach(({button,point,offset=0})=>{
+  const projected = pins.map(({button,point,offset=0})=>{
     position.copy(point).project(camera);
     const x=(position.x+1)*width/2+offset, y=(1-position.y)*height/2;
-    button.style.visibility = position.z > 1 || x < 15 || x > width-15 || y < 15 || y > height-15 ? 'hidden' : '';
-    button.style.transform = `translate(${x}px,${y}px) translate(-50%,-50%)`;
+    return {button,x,y,visible:position.z<=1 && x>=15 && x<=width-15 && y>=15 && y<=height-15};
   });
+  for (const {button,x,y,visible} of projected) {
+    button.style.visibility = visible ? '' : 'hidden';
+    button.style.transform = `translate(${x}px,${y}px) translate(-50%,-50%)`;
+    if (visible && view==='6') {
+      // Keep each target clear of the centers of its neighbors as the camera moves.
+      let radius = 8;
+      for (const other of projected) {
+        if (other.button!==button && other.visible) {
+          radius = Math.min(radius,Math.max(Math.abs(other.x-x),Math.abs(other.y-y))*.85);
+        }
+      }
+      button.style.setProperty('--seat-target',`${Math.max(1,radius*2)}px`);
+    }
+  }
 }
 
 function makePin(parent, title, accessible, appearance, action) {
@@ -115,11 +132,11 @@ function populatePins() {
   }
   if (view==='6') {
     if (!renderer || plan) return;
-    for (const table of floorSixTables) {
-      const label = tableLabel(table);
-      const button = makePin(markers,label,`Chọn ghế bàn ${label}`,'table-pin',trigger=>openTable(table,trigger));
-      button.dataset.table = table.id;
-      pins.push({button,point:floorPoint('6',table.x,table.y,.72)});
+    for (const seat of numberedSeats) {
+      const button = makeSeatButton(seat);
+      button.classList.add('model-marker');
+      markers.append(button);
+      pins.push({button,point:seat.point});
     }
     return;
   }
@@ -150,6 +167,9 @@ function placeFallbackMarkers() {
 }
 
 function showView(next) {
+  selectedSeat?.classList.remove('seat-active');
+  selectedSeat = undefined;
+  $('#seat-status').textContent = '';
   view = next;
   for (const [key,value] of Object.entries(scenes)) value.visible = key === next;
   floorButtons.forEach(button=>{
@@ -173,7 +193,7 @@ function showView(next) {
   $('#view-label').textContent = plan || !renderer ? (exterior ? 'ẢNH THỰC TẾ' : 'SƠ ĐỒ TẦNG') : 'GÓC NHÌN 3D';
   $('#view-name').textContent = exterior ? 'XL Building' : `Văn phòng · Tầng ${next}`;
   $('#tip').lastChild.textContent = exterior ? (renderer ? 'Kéo để xoay · Bấm vào tòa nhà để vào' : 'Chọn tầng để vào văn phòng') : (fallback.hidden ? 'Kéo để xoay · Chọn ghế để xem hồ sơ' : 'Chọn ghế để xem hồ sơ');
-  if (next==='6') $('#tip').lastChild.textContent = 'Chọn một bàn, rồi chọn số ghế';
+  if (next==='6') $('#tip').lastChild.textContent = 'Rê chuột hoặc chạm ghế để xem số';
   $('.stage-source').hidden = !exterior;
   $('#plan').hidden = exterior || !renderer;
   $('#plan').setAttribute('aria-pressed',String(plan));
@@ -243,74 +263,45 @@ function openMember(member, trigger) {
   profile.showModal();
 }
 
+function makeSeatButton({number,point}) {
+  const member = floorSixMembers.get(number);
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'floor-seat';
+  button.dataset.seat = number;
+  button.setAttribute('aria-label',`Ghế ${number}${member?.name ? `, ${member.name}` : ''}`);
+  button.classList.toggle('has-profile',Boolean(member));
+  button.addEventListener('click',()=>{
+    if (motion || characterCamera) return;
+    selectedSeat?.classList.remove('seat-active');
+    selectedSeat = button;
+    button.classList.add('seat-active');
+    $('#seat-status').textContent = member ? '' : `Ghế ${number} chưa có hồ sơ.`;
+    if (member?.demo) introduceCharacter(member,button,point);
+    else if (member) openMember(member,button);
+  });
+  return button;
+}
+
 function buildFloorSixPlan() {
   for (const table of floorSixTables) {
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.className = 'plan-table';
-    if (!table.solo) {
-      button.style.gridRow = table.row+1;
-      button.style.width = `${table.widthFraction*100}%`;
-    }
-    button.style.gridColumn = table.column+1;
-    button.setAttribute('aria-label',`Chọn ghế bàn ${tableLabel(table)}`);
-    if (table.provisional) {
-      const label = document.createElement('span');
-      label.textContent = tableLabel(table);
-      button.append(label);
-    } else {
-      table.seats.forEach(side=>{
-        const row = document.createElement('span');
-        row.textContent = `${side[0]}–${side.at(-1)}`;
-        button.append(row);
-      });
-    }
-    button.addEventListener('click',()=>openTable(table,button));
-    $(table.solo ? '#floor-six-end-desks' : '#floor-six-tables').append(button);
+    const shape = document.createElement('span');
+    const tableWidth = table.round ? 1.46 : table.solo ? .67 : table.width;
+    const tableDepth = table.round ? 1.46 : table.solo ? 1.44 : 1.02;
+    shape.className = table.round ? 'plan-surface round' : 'plan-surface';
+    shape.style.left = `${table.x}%`;
+    shape.style.top = `${table.y}%`;
+    shape.style.width = `${tableWidth/officeWidth*100}%`;
+    shape.style.height = `${tableDepth/floorSixDepth*100}%`;
+    $('#floor-six-tables').append(shape);
+  }
+  for (const seat of numberedSeats) {
+    const button = makeSeatButton(seat);
+    button.style.left = `${50+seat.point.x/officeWidth*100}%`;
+    button.style.top = `${50+seat.point.z/floorSixDepth*100}%`;
+    $('#floor-six-seats').append(button);
   }
 }
-
-function openTable(table, trigger) {
-  if (motion || characterCamera || tablePicker.open) return;
-  $('#table-picker-title').textContent = `Bàn ${tableLabel(table)}`;
-  $('#table-picker-hint').textContent = table.solo ? 'Bàn đơn có một ghế.' : 'Chọn số ghế. Các ghế cùng cột ngồi đối diện nhau.';
-  const status = $('#table-seat-status');
-  status.textContent = table.provisional ? 'Mã ghế tạm cho bàn bổ sung.' : 'Ghế màu xanh có hồ sơ mẫu.';
-  const layout = $('#table-seats');
-  layout.replaceChildren();
-  layout.style.setProperty('--seat-columns',table.seats[0].length);
-  table.seats.forEach((numbers,side)=>{
-    const label = document.createElement('p');
-    label.className = 'seat-side';
-    label.textContent = side===0 ? 'Hàng trên sơ đồ' : 'Hàng dưới sơ đồ';
-    const row = document.createElement('div');
-    row.className = 'seat-row';
-    numbers.forEach((number,column)=>{
-      const member = floorSixMembers.get(number);
-      const button = document.createElement('button');
-      button.type = 'button';
-      button.textContent = number;
-      button.setAttribute('aria-label',`Ghế ${number}${member ? `: ${member.name ?? 'Giới thiệu mẫu'}` : ''}`);
-      button.classList.toggle('has-profile',Boolean(member));
-      button.addEventListener('click',()=>{
-        if (!member) {
-          layout.querySelector('.seat-selected')?.classList.remove('seat-selected');
-          button.classList.add('seat-selected');
-          status.textContent = `Ghế ${number} chưa có hồ sơ.`;
-          return;
-        }
-        tablePicker.close();
-        if (member.demo) introduceCharacter(member,trigger,floorSixSeatPoint(table,side,column));
-        else openMember(member,trigger);
-      });
-      row.append(button);
-    });
-    if (!table.solo) layout.append(label);
-    layout.append(row);
-  });
-  tablePicker.showModal();
-}
-
 function introduceCharacter(member, trigger, seat) {
   if (characterCamera || motion) return;
   lastTrigger = trigger;
@@ -455,7 +446,6 @@ $('#zoom-in').addEventListener('click',()=>zoom(.86)); $('#zoom-out').addEventLi
 $('#reset').addEventListener('click',()=>{ if (!motion) { Object.assign(orbit,defaults());render(); } });
 $('#plan').addEventListener('click',togglePlan);
 $('#close-profile').addEventListener('click',()=>profile.close());
-$('#close-table-picker').addEventListener('click',()=>tablePicker.close());
 $('#open-team-flag').addEventListener('click',()=>$('#team-flag').showModal());
 $('#close-team-flag').addEventListener('click',()=>$('#team-flag').close());
 $('#character-back').addEventListener('click',()=>closeCharacter());
@@ -480,7 +470,6 @@ function initScene() {
   tower=building.tower;
   building.group.add(makeCoast());
   Object.assign(scenes,{tower:building.group,'6':makeOffice('6'),'3':makeOffice('3')});
-  const tableSurfaces = scenes['6'].children.filter(mesh=>mesh.userData.table);
   scene.add(...Object.values(scenes));
   grid=new T.GridHelper(130,65,0x45728e,0x335068);
   grid.position.y=-1.05;
@@ -502,20 +491,12 @@ function initScene() {
   });
   canvas.addEventListener('pointerup',event=>{
     if (!drag || drag.id!==event.pointerId) return;
-    if (!drag.moved && !motion && (view==='tower' || view==='6')) {
+    if (!drag.moved && !motion && view==='tower') {
       const r=canvas.getBoundingClientRect();
       pointer.set((event.clientX-r.left)/r.width*2-1,1-(event.clientY-r.top)/r.height*2);
       ray.setFromCamera(pointer,camera);
-      if (view==='tower') {
-        const [hit] = ray.intersectObject(tower,true);
-        if (hit) go(Math.abs(hit.point.y-7.87)<1.07?'3':'6');
-      } else {
-        const [hit] = ray.intersectObjects(tableSurfaces,false);
-        if (hit) {
-          const table = hit.object.userData.table;
-          openTable(table,markers.querySelector(`[data-table="${table.id}"]`));
-        }
-      }
+      const [hit] = ray.intersectObject(tower,true);
+      if (hit) go(Math.abs(hit.point.y-7.87)<1.07?'3':'6');
     }
     drag=null;
   });

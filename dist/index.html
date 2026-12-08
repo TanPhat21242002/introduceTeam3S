@@ -34,11 +34,8 @@
         <div id="fallback-markers"></div>
         <div id="floor-six-plan" class="floor-six-plan" aria-label="Sơ đồ ghế tầng 6" hidden>
           <div class="plan-rooms" aria-hidden="true"><span>Smart Room</span><span>Speed Room</span></div>
-          <div id="floor-six-end-desks" class="plan-end-desks"></div>
-          <div id="floor-six-tables" class="plan-tables"></div>
-          <div class="plan-lounge" role="img" aria-label="Lối đi trước khu hai bàn tròn">
-            <span></span><span></span>
-          </div>
+          <div id="floor-six-tables" aria-hidden="true"></div>
+          <div id="floor-six-seats"></div>
         </div>
       </div>
       <div id="markers" class="markers"></div>
@@ -55,6 +52,7 @@
         <button id="plan" data-icon="plan" aria-label="Xem sơ đồ tầng" title="Xem sơ đồ tầng" aria-pressed="false" hidden></button>
       </div>
       <div class="stage-foot"><span id="tip" data-icon="mouse">Kéo để xoay · Bấm vào tòa nhà để vào</span><span class="stage-source"><a href="https://cyberreal.vn/van-phong-cho-thue/tran-nao" target="_blank" rel="noopener noreferrer">Ảnh tham chiếu</a></span></div>
+      <p class="screen-reader-only" id="seat-status" role="status"></p>
       <section class="character" id="character" aria-labelledby="character-name" hidden>
         <div class="character-art" id="character-look" aria-label="Điều chỉnh góc nhìn nhân vật bằng phím mũi tên" tabindex="0">
           <img src="./assets/character-a01.png" alt="Đồng đội mặc áo hoodie đen, đeo kính và giơ tay chữ V" decoding="async">
@@ -75,13 +73,6 @@
       <div class="flash" aria-hidden="true"></div>
     </section>
   </main>
-  <dialog id="table-picker" aria-labelledby="table-picker-title" aria-describedby="table-picker-hint">
-    <button class="close" id="close-table-picker" aria-label="Đóng chọn ghế" data-icon="close"></button>
-    <h2 id="table-picker-title"></h2>
-    <p id="table-picker-hint">Chọn số ghế. Các ghế cùng cột ngồi đối diện nhau.</p>
-    <div id="table-seats"></div>
-    <p id="table-seat-status" role="status"></p>
-  </dialog>
   <dialog id="profile" aria-labelledby="member-name">
     <button class="close" id="close-profile" aria-label="Đóng hồ sơ" data-icon="close"></button>
     <div class="profile-cover"><img id="member-photo" alt=""></div>

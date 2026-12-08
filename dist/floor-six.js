@@ -1,4 +1,5 @@
 export const officeWidth = 23;
+export const floorSixDepth = 30;
 
 const columns = [
   { code: 'A', x: 13, width: 4.75, seatsPerSide: 4, firstSeat: 1 },
@@ -6,8 +7,9 @@ const columns = [
   { code: 'C', x: 68, width: 7.00, seatsPerSide: 6, firstSeat: 17 },
 ];
 
-// Keep the existing numbered seats. Extra tables use provisional row codes.
+// Keep seats 1–112. Continue numbering the added work seats, then the end desks and lounge.
 const rowPositions = [22,30,38,46,54,62,70];
+let nextSeat = 113;
 const workTables = rowPositions.flatMap((y,row)=>
   columns.map(({code,x,width,seatsPerSide,firstSeat},column)=>{
     const provisional = row>=4;
@@ -20,17 +22,20 @@ const workTables = rowPositions.flatMap((y,row)=>
     const seats = [0,seatsPerSide].map(offset=>
       Array.from({length:keptPerSide},(_,position)=>{
         const index = offset+position;
-        return provisional ? `${id}-${index+1}` : String(first+index);
+        return String(provisional ? nextSeat++ : first+index);
       })
     );
-    return {id,x:keptCenter,y,width:keptWidth,widthFraction,seats,row,column,provisional};
+    return {id,x:keptCenter,y,width:keptWidth,widthFraction,seats,row,column};
   })
 );
 
 const endDesks = [
   {id:'D1',x:5,y:13,column:0,chairSide:-1},
   {id:'D2',x:78,y:13,column:2,chairSide:1},
-].map(desk=>({...desk,solo:true,provisional:true,seats:[[desk.id]]}));
+].map(desk=>({...desk,solo:true,seats:[[String(nextSeat++)]]}));
 
-export const floorSixTables = [...endDesks,...workTables];
-export const tableLabel = ({id,provisional,seats:[near,far]}) => provisional ? id : `${near[0]}–${far.at(-1)}`;
+export const roundTableChairRadius = .94;
+export const floorSixRoundTables = [13,28].map(x=>({
+  x,y:93,round:true,seats:[Array.from({length:6},()=>String(nextSeat++))],
+}));
+export const floorSixTables = [...workTables,...endDesks,...floorSixRoundTables];

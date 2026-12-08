@@ -1,5 +1,5 @@
 import * as T from './assets/three.module.js';
-import { floorSixTables, officeWidth } from './floor-six.js';
+import { floorSixTables, floorSixRoundTables, officeWidth, floorSixDepth, roundTableChairRadius } from './floor-six.js';
 
 export { T };
 const materials = new Map();
@@ -100,7 +100,7 @@ export function makeTower() {
   return { group, tower };
 }
 
-const depth = { '6':30.0, '3':21.6 };
+const depth = { '6':floorSixDepth, '3':21.6 };
 export function floorPoint(floor, x, y, height=0) {
   return new T.Vector3((x/100-.5)*officeWidth,height,(y/100-.5)*depth[floor]);
 }
@@ -109,6 +109,12 @@ const chairOffset = .86;
 
 export function floorSixSeatPoint(table, side, column) {
   const point = floorPoint('6',table.x,table.y,.62);
+  if (table.round) {
+    const angle = column*Math.PI/3;
+    point.x += Math.cos(angle)*roundTableChairRadius;
+    point.z += Math.sin(angle)*roundTableChairRadius;
+    return point;
+  }
   if (table.solo) {
     point.x += table.chairSide * .72;
     return point;
@@ -135,7 +141,7 @@ export function makeOffice(floor) {
   slab.rotation.x=-Math.PI/2; slab.position.y=-.32; group.add(slab);
   polygon.forEach(([x,y],i)=>{const [x2,y2]=polygon[(i+1)%polygon.length];wall(x,y,x2,y2,.48,0x79a2b0);});
   const desk = (x,y,w,places) => {
-    const top = item(x,y,.55,w,.15,1.02,0xd2a974);
+    item(x,y,.55,w,.15,1.02,0xd2a974);
     item(x,y,.23,w*.92,.46,.36,0x405562);
     for(let i=0;i<places;i++) for(const side of [-1,1]) {
       const p=at(x,y);
@@ -144,31 +150,31 @@ export function makeOffice(floor) {
       box(group,cx,.62,p.z+side*.25,.27,.035,.26,0x6a8191);
       box(group,cx,.71,p.z+side*.12,.28,.16,.035,0x182d42);
     }
-    return top;
   };
   const roundTable = (x,y) => {
     const p=at(x,y);
     const top=new T.Mesh(new T.CylinderGeometry(.73,.73,.16,24),material(0xd2a974)); top.position.set(p.x,.58,p.z); group.add(top);
     box(group,p.x,.22,p.z,.26,.44,.27,0x3c5062);
-    for(let i=0;i<6;i++) box(group,p.x+Math.cos(i*Math.PI/3)*.94,.22,p.z+Math.sin(i*Math.PI/3)*.94,.32,.44,.32,0x213b49);
+    for(let i=0;i<6;i++) box(group,p.x+Math.cos(i*Math.PI/3)*roundTableChairRadius,.22,p.z+Math.sin(i*Math.PI/3)*roundTableChairRadius,.32,.44,.32,0x213b49);
   };
   const roomLabel=(name,x,y,w=3.4)=>{const p=at(x,y);label(group,name,p.x,.075,p.z,w,.8,true);};
   const greenery=(points)=>points.forEach(([x,y])=>{const p=at(x,y);item(x,y,.12,.45,.24,.45,0x8eb2b9);plant(group,p.x,p.z,.63);});
   if(floor==='6') {
     for (const table of floorSixTables) {
-      const top = table.solo ? item(table.x,table.y,.55,.67,.15,1.44,0xd2a974)
-                             : desk(table.x,table.y,table.width,table.seats[0].length);
-      top.userData.table = table;
       if (table.solo) {
         const chair = floorSixSeatPoint(table,0,0);
+        item(table.x,table.y,.55,.67,.15,1.44,0xd2a974);
         item(table.x,table.y,.23,.42,.46,1.12,0x405562);
         box(group,chair.x,.24,chair.z,.30,.44,.37,0x1a3244);
         box(group,chair.x+table.chairSide*.11,.51,chair.z,.08,.28,.36,0x24394c);
+      } else if (!table.round) {
+        desk(table.x,table.y,table.width,table.seats[0].length);
       }
     }
     wall(1,11,17,11);wall(20,11,23,11);wall(25,11,46,11);wall(23,1,23,11);wall(46,2,46,11);
     wall(1,85,41,85,.45,0xb97972);wall(41,85,41,99,.45,0xb97972);wall(41,85,48,85);wall(54,85,85,85);wall(91,85,98,85);wall(92,66,92,73,.8);
-    roundTable(13,93);roundTable(28,93);roomLabel('SMART ROOM',11,7);roomLabel('SPEED ROOM',34,7);roomLabel('LỄ TÂN',68,92);roomLabel('PANTRY',95,93,1.5);
+    floorSixRoundTables.forEach(table=>roundTable(table.x,table.y));
+    roomLabel('SMART ROOM',11,7);roomLabel('SPEED ROOM',34,7);roomLabel('LỄ TÂN',68,92);roomLabel('PANTRY',95,93,1.5);
     item(67,82,.34,1.4,.65,.5,0x8aa5ac);
     greenery([[6,86],[10,86],[14,86],[48,5],[55,86],[82,86]]);
   } else {
