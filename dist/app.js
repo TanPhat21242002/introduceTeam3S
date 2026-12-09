@@ -182,6 +182,12 @@ function makePin(parent, title, accessible, appearance, action) {
   return button;
 }
 
+// Only seats with a member get a marker; empty seats are left out entirely.
+// Members who did not pick a song share the default theme.
+const defaultSong = { title:'Tây Du Ký 1986 · Nhạc mở đầu', file:'music/od6wANuvJMo.mp3' };
+const songOf = member => member.song ?? defaultSong;
+const occupied = (floor,seat) => Boolean(membersBySeat.get(`${floor}:${seat.number}`)?.cutout);
+
 function populatePins() {
   pins = [];
   markers.replaceChildren(); fallbackMarkers.replaceChildren(); fallbackMarkers.className = '';
@@ -206,6 +212,7 @@ function populatePins() {
   }
   if (renderer && !plan) {
     for (const seat of numberedSeats[view]) {
+      if (!occupied(view,seat)) continue;
       const button = makeSeatButton(seat);
       button.classList.add('model-marker');
       markers.append(button);
@@ -219,6 +226,7 @@ function populatePins() {
   } else if (view==='3') {
     fallbackMarkers.className = 'fallback-positions';
     for (const seat of numberedSeats['3']) {
+      if (!occupied('3',seat)) continue;
       const button = makeSeatButton(seat);
       button.dataset.x = seat.x;
       button.dataset.y = seat.y;
@@ -390,6 +398,7 @@ function buildFloorSixPlan() {
     $('#floor-six-tables').append(shape);
   }
   for (const seat of numberedSeats['6']) {
+    if (!occupied('6',seat)) continue;
     const button = makeSeatButton(seat);
     button.style.left = `${50+seat.point.x/officeWidth*100}%`;
     button.style.top = `${50+seat.point.z/floorSixDepth*100}%`;
@@ -456,6 +465,7 @@ async function switchMember(index, direction) {
   memberSwitch = state;
   currentMember = member;
   markCurrentMember();
+  playTheme(member);
   await preloadImage(member);
   neighbours(next);
   if (state.aborted) return;
@@ -540,10 +550,12 @@ function layoutWires() {
 }
 
 function applyMemberText(member) {
+  const chip = $('#character-song');
+  chip.hidden = false;
+  $('#character-song-title').textContent = songOf(member).title;
   $('#character-seat').textContent = `SANG – SẮC – SÁNG · ${placeOf(member).toUpperCase()}`;
   const note = (name,text)=>{ $(`.note-${name} p`).textContent = text; };
   note('name',member.name);
-  note('hobbies',member.hobbies?.join(', ') || 'Chờ cập nhật');
   note('slogan',member.slogan ? `“${member.slogan}”` : '“Sẵn sàng lên đường!”');
   const age = document.createElement('span');
   age.textContent = member.age ? `${member.age} tuổi` : 'Tuổi · Chờ cập nhật';
@@ -563,6 +575,7 @@ function fillCharacter(member) {
   image.src = `./assets/${member.cutout}`;
   image.alt = `${member.name} cầm lá cờ của team`;
   applyMemberText(member);
+  playTheme(member);
   image.addEventListener('load',layoutWires,{once:true});
   neighbours(gallery.indexOf(member));
   layoutWires();
@@ -635,6 +648,7 @@ function closeCharacter(restoreFocus = true, animate = true) {
   if (!characterCamera || closing) return;
   if (!animate || reduceMotion.matches || !renderer || plan || character.hidden) { finishClose(restoreFocus); return; }
   closing = true;
+  stopTheme();
   memberSwitch?.cancel();
   memberSwitch = undefined;
   character.inert = true;
@@ -663,6 +677,7 @@ function finishClose(restoreFocus) {
   character.hidden = true;
   memberSwitch?.cancel();
   memberSwitch = undefined;
+  stopTheme();
   selectedSeat?.classList.remove('seat-active');
   selectedSeat = undefined;
   stopCharacterMotion();
@@ -785,12 +800,18 @@ function clampTarget() {
 
 const moveKeys = {KeyW:'forward',ArrowUp:'forward',KeyS:'back',ArrowDown:'back',KeyA:'left',ArrowLeft:'left',KeyD:'right',ArrowRight:'right',KeyQ:'turnLeft',KeyE:'turnRight'};
 const canWalk = () => renderer && !motion && !plan && !characterCamera && !profile.open && !$('#team-flag').open;
-let lastTick = 0, lastTyping = 0;
+let lastTick = 0, lastTyping = 0, lastWave = 0, coast;
 // One idle loop: WASD movement (like a game) and the seated people typing.
 function tick(now) {
   requestAnimationFrame(tick);
   const dt = Math.min(.05,(now-(lastTick||now))/1000);
   lastTick = now;
+  // Sea waves: only the overview shows the shore, so repaint it at ~30fps there.
+  if (view==='tower' && coast && !document.hidden && !reduceMotion.matches && !motion && now-lastWave>33) {
+    lastWave = now;
+    coast.userData.setTime(now/1000);
+    renderer.render(scene,camera);
+  }
   if (document.hidden || !canWalk()) return;
   let changed = false;
   if (fpMode && heldKeys.size) {
@@ -872,7 +893,8 @@ function initScene() {
   scene.add(key,rim,new T.HemisphereLight(0xaacfed,0x263548,1.85));
   const building = makeTower();
   tower=building.tower;
-  building.group.add(makeCoast());
+  coast = makeCoast();
+  building.group.add(coast);
   Object.assign(scenes,{tower:building.group,'6':makeOffice('6'),'3':makeOffice('3')});
   const beachVisitor = makeBeachFigure(()=>render());
   beachVisitor.position.copy(beachSpot);
@@ -965,9 +987,50 @@ new ResizeObserver(()=>{ resize(); render(); }).observe(viewport);
 
 // Background jazz: starts on the first click or key press (browsers block autoplay), and the header button toggles it.
 const music = createMusic();
+const themeAudio = new Audio();
+themeAudio.preload = 'none';
+// A song whose file has not been added yet: hide its control and let the ambient jazz carry on.
+themeAudio.addEventListener('error',()=>{ $('#character-song').hidden = true; music.duck(false); });
+$('#character-song').addEventListener('click',()=>{
+  themeMuted = !themeMuted;
+  themeAudio.muted = themeMuted;
+  $('#character-song').setAttribute('aria-pressed',String(themeMuted));
+  // Muted theme: let the ambient jazz come back instead of leaving silence.
+  music.duck(!themeMuted && !themeAudio.paused);
+});
+let themeFade, themeMember, themeMuted = false;
+function fadeTheme(to, seconds, done) {
+  clearInterval(themeFade);
+  const from = themeAudio.volume, start = performance.now();
+  themeFade = setInterval(()=>{
+    const t = Math.min(1,(performance.now()-start)/(seconds*1000));
+    themeAudio.volume = from+(to-from)*t;
+    if (t>=1) { clearInterval(themeFade); done?.(); }
+  },50);
+}
+// A member's own song plays while their profile is open, replacing the ambient jazz (only when sound is on).
+function playTheme(member) {
+  if (!member || !music.playing) { stopTheme(); return; }
+  if (themeMember===member && !themeAudio.paused) return;
+  themeMember = member;
+  const begin = () => {
+    themeAudio.src = `./assets/${songOf(member).file}`;
+    themeAudio.volume = 0;
+    themeAudio.muted = themeMuted;
+    themeAudio.play().then(()=>{ music.duck(!themeMuted); fadeTheme(.85,1.4); }).catch(()=>{});
+  };
+  if (themeAudio.paused || !themeAudio.src) begin();
+  else fadeTheme(0,.35,begin);
+}
+function stopTheme() {
+  themeMember = undefined;
+  music.duck(false);
+  if (themeAudio.paused) return;
+  fadeTheme(0,.6,()=>themeAudio.pause());
+}
 const musicButton = $('#music-toggle');
 function setMusic(on, remember = true) {
-  if (on) music.start(); else music.stop();
+  if (on) music.start(); else { music.stop(); stopTheme(); }
   musicButton.setAttribute('aria-pressed',String(on));
   $('#music-label').textContent = on ? 'Nhạc: bật' : 'Nhạc: tắt';
   if (remember) localStorage.setItem('tgl-music',on ? 'on' : 'off');

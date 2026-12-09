@@ -12,7 +12,8 @@ const comping = new Set([0,3,8,11,14]);
 
 export function createMusic() {
   const bpm = 74, beat = 60/bpm;
-  let ctx, master, wet, noise, timer, origin = 0, step = 0, playing = false;
+  let ctx, master, wet, noise, timer, origin = 0, step = 0, playing = false, ducked = false;
+  const level = () => ducked ? 0 : .7;
 
   function setup() {
     ctx = new AudioContext();
@@ -128,10 +129,18 @@ export function createMusic() {
       origin = ctx.currentTime+.15;
       master.gain.cancelScheduledValues(ctx.currentTime);
       master.gain.setValueAtTime(master.gain.value,ctx.currentTime);
-      master.gain.linearRampToValueAtTime(.7,ctx.currentTime+2.5);
+      master.gain.linearRampToValueAtTime(level(),ctx.currentTime+2.5);
       clearInterval(timer);
       timer = setInterval(pump,90);
       pump();
+    },
+    // Fade the ambient jazz out while a member's own theme song plays, and back in afterwards.
+    duck(on) {
+      ducked = on;
+      if (!playing) return;
+      master.gain.cancelScheduledValues(ctx.currentTime);
+      master.gain.setValueAtTime(master.gain.value,ctx.currentTime);
+      master.gain.linearRampToValueAtTime(level(),ctx.currentTime+(on ? 1 : 2.5));
     },
     stop() {
       if (!playing) return;

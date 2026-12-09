@@ -66,7 +66,6 @@
         <button class="character-back" id="character-back" data-icon="back">Về mặt bằng</button>
         <div class="character-notes">
           <section class="character-note note-name"><h3>Tên</h3><p>Đồng đội tầng 6</p></section>
-          <section class="character-note note-hobbies"><h3>Sở thích</h3><p>Chờ cập nhật</p></section>
           <section class="character-note note-slogan"><h3>Slogan</h3><p>“Sẵn sàng lên đường!”</p></section>
           <section class="character-note note-bio"><h3>Giới thiệu</h3><p>Thành viên company trip<br><span>Tuổi · Chờ cập nhật</span></p></section>
         </div>
@@ -76,6 +75,7 @@
           <span class="member-count" id="member-count" aria-live="polite"></span>
           <div class="member-strip" id="member-strip" role="tablist"></div>
         </nav>
+        <button type="button" class="character-song" id="character-song" aria-pressed="false" title="Bấm để tắt/bật tiếng bài này" hidden><span class="eq" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span id="character-song-title"></span></button>
         <div class="character-foot"><small>Bản demo · Nội dung minh họa</small><small class="look-hint">Di chuột hoặc kéo để đổi góc nhìn</small></div>
       </section>
       <div class="flash" aria-hidden="true"></div>
@@ -88,10 +88,10 @@
   </dialog>
   <dialog id="team-flag" aria-labelledby="team-flag-title">
     <header class="flag-header">
-      <div><h2 id="team-flag-title">Lá cờ của team</h2><p>ĐANG HOÀN THIỆN</p><p class="team-motto">HỢP SẮC THÀNH DANH – HỢP LỰC THÀNH ĐỈNH</p></div>
-      <button class="close" id="close-team-flag" aria-label="Đóng bản demo lá cờ" data-icon="close"></button>
+      <div><h2 id="team-flag-title">Lá cờ của team</h2><p class="team-motto">HỢP SẮC THÀNH DANH – HỢP LỰC THÀNH ĐỈNH</p></div>
+      <button class="close" id="close-team-flag" aria-label="Đóng lá cờ" data-icon="close"></button>
     </header>
-    <img src="./assets/team-flag-demo.png" alt="Lá cờ mẫu của team SANG – SẮC – SÁNG với ba chú chim cánh cụt cầm đuốc trên bãi biển" loading="lazy" decoding="async">
+    <img src="./assets/team-flag.webp" alt="Lá cờ chính thức của team SANG – SẮC – SÁNG với ba chú chim cánh cụt cầm đuốc trên bãi biển" loading="lazy" decoding="async">
   </dialog>
   <script type="module" src="./app.js"></script>
 </body>

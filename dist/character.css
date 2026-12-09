@@ -176,7 +176,6 @@
 .character-note p { margin:0;color:var(--cream);font-size:clamp(13px,2.3cqw,24px);line-height:1.25;font-weight:600; }
 .character-note p span { font-size:12px;color:#dbccdc;font-weight:400; }
 .note-name { top:30%;left:6%;animation-delay:300ms; }
-.note-hobbies { top:57%;left:8%;animation-delay:490ms; }
 .note-slogan { top:30%;right:6%;animation-delay:660ms; }
 .note-bio { top:57%;right:7%;animation-delay:830ms; }
 :is(.note-slogan,.note-bio) { --direction:-1;text-align:right;padding:9px 18px 10px 16px; }
@@ -317,3 +316,26 @@
 @media (prefers-reduced-motion:reduce) {
   .character-art img,.character-note,.character-note::before,.character-note::after { animation:none; }
 }
+
+/* Theme-song control: just an equalizer and the title, bottom right; click to mute */
+.character-song {
+  position:absolute;z-index:3;right:24px;bottom:58px;
+  display:flex;align-items:center;gap:9px;max-width:min(55%,460px);
+  padding:4px 2px;border:0;background:none;cursor:pointer;
+  font:inherit;font-size:13px;font-weight:600;color:var(--cream);
+  text-shadow:0 1px 6px #000,0 0 12px #000a;
+}
+.character-song[hidden] { display:none; }
+.character-song:hover { color:#fff; }
+.character-song:focus-visible { outline:2px solid #79d9e6;outline-offset:4px;border-radius:4px; }
+.character-song #character-song-title { overflow:hidden;text-overflow:ellipsis;white-space:nowrap; }
+.character-song[aria-pressed="true"] #character-song-title { text-decoration:line-through;opacity:.6; }
+.eq { display:flex;align-items:flex-end;gap:2px;height:16px;filter:drop-shadow(0 0 4px #79d9e6aa); }
+.eq i { width:3px;height:100%;background:#79d9e6;border-radius:1px;transform-origin:bottom;animation:eq-bar 900ms ease-in-out infinite; }
+.eq i:nth-child(2) { animation-delay:-300ms;animation-duration:700ms; }
+.eq i:nth-child(3) { animation-delay:-600ms;animation-duration:1100ms; }
+.eq i:nth-child(4) { animation-delay:-150ms;animation-duration:800ms; }
+.character-song[aria-pressed="true"] .eq i { animation:none;transform:scaleY(.2);background:#8794a3; }
+@keyframes eq-bar { 0%,100% { transform:scaleY(.25); } 50% { transform:scaleY(1); } }
+@media (max-width:900px) { .character-song { bottom:96px; } }
+@media (prefers-reduced-motion:reduce) { .eq i { animation:none; } }
