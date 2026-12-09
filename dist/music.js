@@ -134,13 +134,13 @@ export function createMusic() {
       timer = setInterval(pump,90);
       pump();
     },
-    // Fade the ambient jazz out while a member's own theme song plays, and back in afterwards.
+    // Silence the ambient jazz inside a profile and fade it back in on exit.
     duck(on) {
       ducked = on;
       if (!playing) return;
       master.gain.cancelScheduledValues(ctx.currentTime);
       master.gain.setValueAtTime(master.gain.value,ctx.currentTime);
-      master.gain.linearRampToValueAtTime(level(),ctx.currentTime+(on ? 1 : 2.5));
+      master.gain.linearRampToValueAtTime(level(),ctx.currentTime+(on ? .12 : 2.5));
     },
     stop() {
       if (!playing) return;

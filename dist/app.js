@@ -14,7 +14,6 @@ const icons = {
   plan: 'M3 3h18v18H3V3Zm8 0v7H3m13 11v-6h5',
   back: 'm11 5-7 7 7 7M4 12h16',
   prev: 'm15 5-7 7 7 7', next: 'm9 5 7 7-7 7',
-  music: 'M9 18V5l12-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0Zm12-2a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z',
   flag: 'M5 21V3m0 1c5-4 9 4 15 0v10c-6 4-10-4-15 0',
   pan: 'M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3',
   eye: 'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Zm10 3a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z',
@@ -550,9 +549,6 @@ function layoutWires() {
 }
 
 function applyMemberText(member) {
-  const chip = $('#character-song');
-  chip.hidden = false;
-  $('#character-song-title').textContent = songOf(member).title;
   $('#character-seat').textContent = `SANG – SẮC – SÁNG · ${placeOf(member).toUpperCase()}`;
   const note = (name,text)=>{ $(`.note-${name} p`).textContent = text; };
   note('name',member.name);
@@ -575,7 +571,6 @@ function fillCharacter(member) {
   image.src = `./assets/${member.cutout}`;
   image.alt = `${member.name} cầm lá cờ của team`;
   applyMemberText(member);
-  playTheme(member);
   image.addEventListener('load',layoutWires,{once:true});
   neighbours(gallery.indexOf(member));
   layoutWires();
@@ -609,6 +604,8 @@ function introduceCharacter(member, trigger, seat) {
     $('#character-name').focus({preventScroll:true});
   };
   fillCharacter(member);
+  music.duck(true);
+  playTheme(member);
   if (reduceMotion.matches) {
     reveal();
     return;
@@ -678,6 +675,7 @@ function finishClose(restoreFocus) {
   memberSwitch?.cancel();
   memberSwitch = undefined;
   stopTheme();
+  music.duck(false);
   selectedSeat?.classList.remove('seat-active');
   selectedSeat = undefined;
   stopCharacterMotion();
@@ -985,63 +983,84 @@ Object.assign(orbit,defaults(startView));
 showView(startView);
 new ResizeObserver(()=>{ resize(); render(); }).observe(viewport);
 
-// Background jazz: starts on the first click or key press (browsers block autoplay), and the header button toggles it.
 const music = createMusic();
 const themeAudio = new Audio();
 themeAudio.preload = 'none';
-// A song whose file has not been added yet: hide its control and let the ambient jazz carry on.
-themeAudio.addEventListener('error',()=>{ $('#character-song').hidden = true; music.duck(false); });
-$('#character-song').addEventListener('click',()=>{
+themeAudio.loop = true;
+themeAudio.volume = .85;
+
+const songButton = $('#character-song');
+const songTitle = $('#character-song-title');
+let activeTheme;
+let themeMuted = false;
+
+function playTheme(member) {
+  startTheme(songOf(member));
+}
+
+function startTheme(song) {
+  const request = {song, retry: false};
+  activeTheme = request;
+  songTitle.textContent = song.title;
+  songButton.hidden = false;
+  songButton.title = 'Bấm để tắt/bật tiếng bài này';
+  themeAudio.src = './assets/' + song.file;
+  themeAudio.muted = themeMuted;
+  themeAudio.play().catch(error => {
+    if (activeTheme !== request) return;
+    if (error.name === 'NotAllowedError') {
+      request.retry = true;
+      songButton.title = 'Bấm để phát bài này';
+      return;
+    }
+    useDefaultTheme(request);
+  });
+}
+
+function useDefaultTheme(request) {
+  if (activeTheme !== request) return;
+  if (request.song !== defaultSong) {
+    startTheme(defaultSong);
+    return;
+  }
+  request.retry = true;
+  songButton.title = 'Bấm để thử phát lại';
+  songTitle.textContent = request.song.title + ' · Chưa phát được';
+}
+
+themeAudio.addEventListener('error',()=>{
+  if (activeTheme && themeAudio.error) useDefaultTheme(activeTheme);
+});
+
+songButton.addEventListener('click',()=>{
+  if (!activeTheme) return;
+  if (activeTheme.retry) {
+    startTheme(activeTheme.song);
+    return;
+  }
   themeMuted = !themeMuted;
   themeAudio.muted = themeMuted;
-  $('#character-song').setAttribute('aria-pressed',String(themeMuted));
-  // Muted theme: let the ambient jazz come back instead of leaving silence.
-  music.duck(!themeMuted && !themeAudio.paused);
+  songButton.setAttribute('aria-pressed',String(themeMuted));
 });
-let themeFade, themeMember, themeMuted = false;
-function fadeTheme(to, seconds, done) {
-  clearInterval(themeFade);
-  const from = themeAudio.volume, start = performance.now();
-  themeFade = setInterval(()=>{
-    const t = Math.min(1,(performance.now()-start)/(seconds*1000));
-    themeAudio.volume = from+(to-from)*t;
-    if (t>=1) { clearInterval(themeFade); done?.(); }
-  },50);
-}
-// A member's own song plays while their profile is open, replacing the ambient jazz (only when sound is on).
-function playTheme(member) {
-  if (!member || !music.playing) { stopTheme(); return; }
-  if (themeMember===member && !themeAudio.paused) return;
-  themeMember = member;
-  const begin = () => {
-    themeAudio.src = `./assets/${songOf(member).file}`;
-    themeAudio.volume = 0;
-    themeAudio.muted = themeMuted;
-    themeAudio.play().then(()=>{ music.duck(!themeMuted); fadeTheme(.85,1.4); }).catch(()=>{});
-  };
-  if (themeAudio.paused || !themeAudio.src) begin();
-  else fadeTheme(0,.35,begin);
-}
+
 function stopTheme() {
-  themeMember = undefined;
-  music.duck(false);
-  if (themeAudio.paused) return;
-  fadeTheme(0,.6,()=>themeAudio.pause());
+  if (!activeTheme) return;
+  activeTheme = undefined;
+  themeAudio.pause();
+  themeAudio.removeAttribute('src');
+  themeAudio.load();
 }
-const musicButton = $('#music-toggle');
-function setMusic(on, remember = true) {
-  if (on) music.start(); else { music.stop(); stopTheme(); }
-  musicButton.setAttribute('aria-pressed',String(on));
-  $('#music-label').textContent = on ? 'Nhạc: bật' : 'Nhạc: tắt';
-  if (remember) localStorage.setItem('tgl-music',on ? 'on' : 'off');
+
+// Start ambient jazz on the first user gesture. A profile keeps it silent even if its theme is muted.
+let ambientStarting = false;
+function startAmbient(event) {
+  if (ambientStarting) return;
+  if (event.type === 'keydown' && ['Shift','Control','Alt','Meta'].includes(event.key)) return;
+  ambientStarting = true;
+  music.start().then(()=>{
+    removeEventListener('click',startAmbient,true);
+    removeEventListener('keydown',startAmbient,true);
+  },()=>{ ambientStarting = false; });
 }
-musicButton.addEventListener('click',()=>setMusic(!music.playing));
-if (localStorage.getItem('tgl-music')!=='off') {
-  const begin = event => {
-    if (event.target.closest?.('#music-toggle') || (event.type==='keydown' && ['Shift','Control','Alt','Meta'].includes(event.key))) return;
-    removeEventListener('pointerdown',begin,true); removeEventListener('keydown',begin,true);
-    setMusic(true,false);
-  };
-  addEventListener('pointerdown',begin,true);
-  addEventListener('keydown',begin,true);
-}
+addEventListener('click',startAmbient,true);
+addEventListener('keydown',startAmbient,true);

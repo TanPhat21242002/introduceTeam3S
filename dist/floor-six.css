@@ -169,7 +169,3 @@
 
 .viewport.pan-mode canvas { cursor:move; }
 .stage.walking .viewport canvas { cursor:crosshair; }
-
-#music-toggle[aria-pressed="false"] svg { opacity:.5; }
-#music-toggle[aria-pressed="true"] { border-color:var(--cyan); }
-
